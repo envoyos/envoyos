@@ -1,26 +1,31 @@
 /**
- * Review versioned tool-only applications before sharing their names with scoped clients.
+ * Signed tools from a publisher: add a release, review it, and turn it on or off.
  * @stability unstable
  * @since 0.0.1
  */
-import { useAtomValue } from "@envoyos/react/Runtime"
+import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
 import { Button } from "@envoyos/ui/button"
+import { Disclosure } from "@envoyos/ui/collapsible"
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
 import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
+import { Identifier } from "@envoyos/ui/identifier"
 import { SkeletonBox } from "@envoyos/ui/skeleton"
 import { Textarea } from "@envoyos/ui/textarea"
 import { useForm } from "@tanstack/react-form"
 import { Exit, Schema } from "effect"
 import { AsyncResult, type Atom } from "effect/reactivity"
 
+import { StatusValue } from "../../../components/Status.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { useWrite } from "../../../hooks/useWrite.ts"
-import { failureMessage, failureTag } from "../../../lib/failureMessage.ts"
+import { failureTag } from "../../../lib/failureMessage.ts"
 import { fieldError } from "../../../lib/fieldError.ts"
-import { humanize } from "../../../lib/humanize.ts"
 import { proposeTools, publishTools, toolPackagesAtom } from "../atoms/tools.ts"
 import { ToolReleaseForm } from "../model/toolReleaseForm.ts"
 
 type Release = Atom.Success<typeof toolPackagesAtom>[number]
+
+const states = { draft: "Needs your OK", active: "On", retired: "Off" } as const
 
 function Review({ release, active }: { release: Release; active: Release | undefined }) {
   const { notify } = useScreen()
@@ -29,75 +34,74 @@ function Review({ release, active }: { release: Release; active: Release | undef
   const draft = release.state === "draft"
   const submit = (action: "activate" | "retire") =>
     void review.submit({ action, digest: release.digest }).then((exit) => {
-      if (Exit.isSuccess(exit)) notify("Tool releases updated")
+      if (Exit.isSuccess(exit)) {
+        notify(action === "activate" ? "Tools turned on" : draft ? "Release rejected" : "Tools turned off")
+      }
     })
 
   return (
-    <article className="grid min-w-0 gap-3 border-t border-hairline pt-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <strong>{release.slug} v{release.version}</strong>
-        <span className="text-xs text-fg-muted">{humanize(release.state)} / {release.format} / {release.host}</span>
+    <article aria-label={release.slug + " version " + release.version} className="grid min-w-0 gap-2 px-4 py-3">
+      <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-2">
+        <span className="min-w-0 flex-1 font-medium wrap-anywhere">
+          {release.slug} <span className="font-normal text-fg-muted">version {release.version}</span>
+        </span>
+        {!draft && <StatusValue name={states[release.state]} />}
+        {release.state !== "retired" && (
+          <Button size="sm" variant="secondary" disabled={review.pending} onClick={() => submit("retire")}>
+            {draft ? "Reject" : "Turn off"}
+          </Button>
+        )}
+        {draft && <Button size="sm" disabled={review.pending} onClick={() => submit("activate")}>Turn on</Button>}
       </div>
       <p className="text-xs text-fg-muted wrap-anywhere">
-        Publisher <code>{release.publisher}</code>
+        {release.tools.length === 1 ? "1 tool" : release.tools.length + " tools"} on {release.host}
+        {draft && active && ". Replaces version " + active.version}
       </p>
-      {draft && active && <p>Replaces v{active.version} on {active.host}</p>}
-      <ol className="divide-y divide-hairline rounded-lg border border-hairline">
-        {release.tools.map((tool) => (
-          <li className="grid gap-1 px-3 py-2 wrap-anywhere" key={tool.name}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <code>tools.{release.slug}.v{release.version}.{tool.name}</code>
-              <span className={tool.risk === "read" ? "text-fg-muted" : "text-warning-fg"}>
-                {humanize(tool.risk)}
-              </span>
-            </div>
-            <span className="text-xs text-fg-muted">{tool.from} → {tool.operation} on {tool.target}</span>
-            <details className="text-xs text-fg-muted">
-              <summary className="cursor-pointer">Permissions and schema</summary>
-              <p>{tool.scopes.join(", ") || "Uses the current account grant"}</p>
-              <code>{tool.schema}</code>
-            </details>
-          </li>
-        ))}
-      </ol>
       {draft && (
-        <p className="text-xs text-fg-muted">
-          Verify the publisher fingerprint before activating. Clients can only use operations they already have access
-          to.
+        <p className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
+          Check that this is the publisher you trust: <Identifier value={release.publisher} />
         </p>
       )}
-      <div className="flex gap-2">
-        {draft && <Button disabled={review.pending} onClick={() => submit("activate")}>Activate release</Button>}
-        <Button variant="secondary" disabled={review.pending} onClick={() => submit("retire")}>
-          {draft ? "Reject" : "Deactivate"}
-        </Button>
-      </div>
-      {review.result._tag === "Failure" && (
-        <p role="alert">
-          {failureMessage(review.result) ??
-            "Couldn’t update the release. Check the version and publisher, then verify your session."}
-        </p>
-      )}
+      <Disclosure label="What it adds">
+        <ul className="grid gap-2 text-xs">
+          {release.tools.map((tool) => (
+            <li key={tool.name} className="grid gap-1 wrap-anywhere">
+              <span className="flex justify-between gap-3">
+                <span>{tool.name}</span>
+                <span className="text-fg-muted">{tool.risk === "read" ? "Reads" : "Changes"}</span>
+              </span>
+              <span className="text-fg-muted">
+                {tool.operation}, from {tool.from}
+                {tool.scopes.length > 0 && ", allowed: " + tool.scopes.join(", ")}
+              </span>
+              <code className="max-h-24 overflow-auto rounded-md bg-field p-2 text-fg-muted">{tool.schema}</code>
+            </li>
+          ))}
+        </ul>
+        {!draft && (
+          <span className="flex items-center gap-2 text-xs text-fg-muted">
+            Publisher <Identifier value={release.publisher} />
+          </span>
+        )}
+      </Disclosure>
+      {review.message() && <p role="alert" className="text-xs text-danger-fg">{review.message()}</p>}
     </article>
   )
 }
 
-// The API refuses a release it cannot verify or map as Invalid, which this names more precisely than the generic copy.
-const importRefused = "Couldn’t import this release. Check its signature, host and operation names."
-
 /**
- * Import a signed tool release for review, and activate or retire each release.
+ * Every release, the ones that wait for the owner first, and a place to paste a new one.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
-export function ToolReleases() {
+export function ToolReleases({ close }: { close: () => void }) {
   const { notify } = useScreen()
   const list = useAtomValue(toolPackagesAtom)
+  const refresh = useAtomRefresh(toolPackagesAtom)
   const stage = useWrite(proposeTools)
 
   const rows = AsyncResult.isSuccess(list) ? list.value : []
-  const pending = rows.filter((row) => row.state === "draft").length
   const form = useForm({
     defaultValues: { release: "" },
     validators: { onChange: Schema.toStandardSchemaV1(ToolReleaseForm) },
@@ -105,86 +109,85 @@ export function ToolReleases() {
       stage.submit(Schema.decodeSync(ToolReleaseForm)(value).release).then((exit) => {
         if (Exit.isFailure(exit)) return
 
-        notify("Release ready for review")
+        notify("Release ready to review")
         form.reset()
       })
   })
 
   return (
-    <details className="min-w-0 rounded-xl border border-hairline">
-      <summary className="cursor-pointer px-4 py-3 font-medium">
-        Tool releases{" "}
-        <span className="ml-2 text-xs text-fg-muted">
-          {list._tag === "Initial"
-            ? "Loading releases…"
-            : pending
-            ? pending + " awaiting review"
-            : "Import signed tools"}
-        </span>
-      </summary>
-      <section className="grid min-w-0 gap-3 border-t border-hairline p-4">
-        <form
-          noValidate
-          className="grid gap-3"
-          onSubmit={(event) => {
-            event.preventDefault()
-            void form.handleSubmit()
-          }}
-        >
-          <form.Field name="release">
-            {(field) => (
-              <Field invalid={!!fieldError(field.state.meta)}>
-                <FieldLabel>Signed release (JSON)</FieldLabel>
-                <Textarea
-                  className="max-h-44 font-mono text-xs"
-                  autoResize={false}
-                  spellCheck={false}
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onChange={(event) => field.handleChange(event.currentTarget.value)}
-                  placeholder="Paste the output of envoyos app sign-tools"
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !stage.pending) close()
+      }}
+    >
+      <DialogContent className="sm:w-[560px]">
+        <DialogHeader>
+          <DialogTitle>Signed tools</DialogTitle>
+        </DialogHeader>
+        <DialogBody className="grid grid-cols-1 gap-4 text-[13px]">
+          {AsyncResult.isFailure(list) && (
+            <div role="alert" className="flex items-center justify-between gap-2 text-fg-muted">
+              Couldn’t load the releases.
+              <Button size="sm" variant="secondary" onClick={refresh}>Try again</Button>
+            </div>
+          )}
+          {AsyncResult.isInitial(list) && (
+            <div role="status">
+              <span className="sr-only">Loading releases</span>
+              <SkeletonBox width="100%" height={88} radius={12} />
+            </div>
+          )}
+          {rows.length > 0 && (
+            <div className="max-h-[24rem] divide-y divide-divider overflow-auto overscroll-contain rounded-xl border border-hairline">
+              {rows.map((row) => (
+                <Review
+                  key={row.id}
+                  release={row}
+                  active={rows.find((item) => item.slug === row.slug && item.state === "active")}
                 />
-                {fieldError(field.state.meta) && <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>}
-              </Field>
-            )}
-          </form.Field>
-          <Button
-            type="submit"
-            className="justify-self-start"
-            variant="secondary"
-            loading={stage.pending}
-            disabled={stage.pending}
+              ))}
+            </div>
+          )}
+          <form
+            noValidate
+            className="grid gap-3"
+            onSubmit={(event) => {
+              event.preventDefault()
+              void form.handleSubmit()
+            }}
           >
-            Import for review
-          </Button>
-        </form>
-        {stage.result._tag === "Failure" && (
-          <p role="alert">
-            {failureTag(stage.result) === "Invalid"
-              ? importRefused
-              : failureMessage(stage.result) ?? importRefused}
-          </p>
-        )}
-        {AsyncResult.isFailure(list) && <p role="alert">Couldn’t load releases. Refresh to try again.</p>}
-        {list._tag === "Initial" && (
-          <div role="status" className="grid gap-3">
-            <span className="sr-only">Loading releases</span>
-            {["42%", "36%"].map((width) => (
-              <div key={width} className="grid gap-2 border-t border-hairline pt-3">
-                <SkeletonBox width={width} height={14} />
-                <SkeletonBox width="100%" height={72} radius={8} />
-              </div>
-            ))}
-          </div>
-        )}
-        {rows.map((row) => (
-          <Review
-            key={row.id}
-            release={row}
-            active={rows.find((item) => item.slug === row.slug && item.state === "active")}
-          />
-        ))}
-      </section>
-    </details>
+            <form.Field name="release">
+              {(field) => (
+                <Field invalid={!!fieldError(field.state.meta)}>
+                  <FieldLabel>Add a release</FieldLabel>
+                  <Textarea
+                    className="min-h-20 font-mono text-xs"
+                    autoResize={false}
+                    spellCheck={false}
+                    value={field.state.value}
+                    onBlur={field.handleBlur}
+                    onChange={(event) => field.handleChange(event.currentTarget.value)}
+                    placeholder="Paste what envoyos app sign-tools printed"
+                  />
+                  {fieldError(field.state.meta) && <FieldError role="alert">{fieldError(field.state.meta)}</FieldError>}
+                </Field>
+              )}
+            </form.Field>
+            {stage.message() && (
+              <p role="alert" className="text-danger-fg">
+                {/* The server refuses a release it cannot verify or map as Invalid. */}
+                {failureTag(stage.result) === "Invalid"
+                  ? "This release couldn’t be verified. Ask the publisher for a new one."
+                  : stage.message()}
+              </p>
+            )}
+            <Button type="submit" className="justify-self-end" loading={stage.pending} disabled={stage.pending}>
+              Add for review
+            </Button>
+          </form>
+        </DialogBody>
+      </DialogContent>
+    </Dialog>
   )
 }

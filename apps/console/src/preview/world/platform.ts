@@ -117,6 +117,52 @@ const guestAccessOf: Record<string, NonNullable<typeof Installed.Type["guestAcce
 
 // The accounts an app's manifest asks for. Journal's inbox has no binding yet, so a setup request stays open for it.
 const connectionsOf: Record<string, NonNullable<typeof Installed.Type["connections"]>> = {
+  tide: [
+    {
+      slot: "inbox",
+      kind: "account",
+      provider: "google",
+      purpose: "Find mail that needs an answer.",
+      required: false,
+      multiple: false,
+      scope: "user",
+      operations: ["google.gmail.messages.list", "google.gmail.messages.get"],
+      optionalOperations: ["google.gmail.messages.send"]
+    },
+    {
+      slot: "code",
+      kind: "repository",
+      provider: "github",
+      purpose: "Write about what you ship.",
+      required: false,
+      multiple: false,
+      scope: "user",
+      operations: ["github.issues.list"],
+      optionalOperations: ["github.issues.create"]
+    }
+  ],
+  drive: [{
+    slot: "issues",
+    kind: "repository",
+    provider: "github",
+    purpose: "Attach files to issues.",
+    required: false,
+    multiple: false,
+    scope: "user",
+    operations: ["github.issues.list"],
+    optionalOperations: ["github.issues.create"]
+  }],
+  library: [{
+    slot: "books",
+    kind: "server",
+    provider: "openapi",
+    purpose: "Search your own book server.",
+    required: false,
+    multiple: false,
+    scope: "user",
+    operations: ["openapi.library.searchBooks"],
+    optionalOperations: ["openapi.library.addBook"]
+  }],
   journal: [{
     slot: "inbox",
     kind: "account",
@@ -143,7 +189,6 @@ export const installedOf = (
   const grants = app.slug === "tide"
     ? tideGrants
     : app.slug === "journal"
-    // Journal asks for an inbox account, so it may list and call connected accounts.
     ? [
       "storage.objects.read",
       "search.documents.write",
@@ -152,7 +197,12 @@ export const installedOf = (
       "apps.call",
       "events.subscribe"
     ]
-    : ["storage.objects.read", "search.documents.write"]
+    : [
+      "storage.objects.read",
+      "search.documents.write",
+      // An app that asks for an account may list and call connected accounts.
+      ...connectionsOf[app.slug] ? ["connections.list", "connections.execute"] : []
+    ]
 
   return {
     id: InstallationId.make(app.id),

@@ -1,5 +1,5 @@
 /**
- * Review where a client will sign in, which operations it needs and where it will return.
+ * Sign in to an imported API on its own page. Most APIs describe their sign-in, so the owner rarely enters anything.
  * @stability unstable
  * @since 0.0.1
  */
@@ -7,9 +7,11 @@ import type { ImportApi, Route } from "@envoyos/protocol/OpenApi"
 import { ApiSignIn as SignInRequest, Discovery, type ProviderSetup } from "@envoyos/protocol/OpenApiOAuth"
 import { Button } from "@envoyos/ui/button"
 import { Checkbox } from "@envoyos/ui/checkbox"
-import { DialogBody, DialogFooter } from "@envoyos/ui/dialog"
+import { Disclosure } from "@envoyos/ui/collapsible"
+import { DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@envoyos/ui/dialog"
 import { Field, FieldError, FieldLabel } from "@envoyos/ui/field"
 import { Input } from "@envoyos/ui/input"
+import { Switch } from "@envoyos/ui/switch"
 import { useForm } from "@tanstack/react-form"
 import { Exit, Option, Redacted, Schema } from "effect"
 import { type ComponentProps, useState } from "react"
@@ -31,13 +33,14 @@ type Source = typeof ImportApi.Type
 const filled = (missing: string) => Schema.String.check(Schema.makeFilter((text) => text.trim() !== "" || missing))
 
 const methods = [
-  { id: "none", name: "Public client (PKCE)" },
-  { id: "client_secret_basic", name: "Client secret in header" },
-  { id: "client_secret_post", name: "Client secret in form" }
+  { id: "none", name: "No secret" },
+  { id: "client_secret_basic", name: "Secret in the header" },
+  { id: "client_secret_post", name: "Secret in the form" }
 ]
 
 /**
- * Start OAuth sign-in for an imported API and leave for the provider.
+ * Start OAuth sign-in for an imported API and leave for the provider. `refused` runs when it could not start, for a
+ * caller with no place to show `failed`.
  * @stability unstable
  * @category hooks
  * @since 0.0.1
@@ -49,14 +52,14 @@ export function useApiSignIn(setup = false) {
   return {
     waiting: write.pending,
     failed: invalid || write.message() !== undefined,
-    signIn: (input: unknown, reviewed?: string) => {
+    signIn: (input: unknown, reviewed?: string, refused?: () => void) => {
       const signIn = decodeSignIn(input)
 
       setInvalid(Option.isNone(signIn))
-      if (Option.isNone(signIn)) return
+      if (Option.isNone(signIn)) return refused?.()
 
       void write.submit({ signIn: signIn.value, reviewed }).then((exit) => {
-        if (Exit.isFailure(exit)) return
+        if (Exit.isFailure(exit)) return refused?.()
 
         rememberSetup("provider", setup ? location.pathname + location.hash : "")
         location.assign(exit.value.url)
@@ -66,7 +69,7 @@ export function useApiSignIn(setup = false) {
 }
 
 /**
- * Review the provider's OAuth endpoints, choose a client and permissions, then sign in.
+ * Check how the API signs people in, choose what to ask for, then leave for its page.
  * @stability unstable
  * @category components
  * @since 0.0.1
@@ -189,127 +192,127 @@ export function ApiSignIn({ source, routes, back, setup }: {
         void form.handleSubmit()
       }}
     >
-      <DialogBody className="grid grid-cols-1 gap-4">
-        <div className="rounded-xl border border-hairline bg-panel p-3 wrap-anywhere">
-          <strong>{source.label}</strong>
-          <p className="mt-1 text-xs text-fg-muted">
-            {origin} / {routes.length} {routes.length === 1 ? "operation" : "operations"}
-          </p>
-        </div>
+      <DialogHeader>
+        <DialogTitle>Sign in to {source.label}</DialogTitle>
+        <DialogDescription>{review ? new URL(review.authorization).host : origin}</DialogDescription>
+      </DialogHeader>
+      <DialogBody className="grid grid-cols-1 gap-4 text-[13px]">
         {!review ?
           (
-            <div className="grid gap-3">
-              <Choice
-                label="OAuth endpoints"
-                value={manual ? "manual" : "discover"}
-                options={[
-                  { id: "discover", name: "Discover automatically" },
-                  { id: "manual", name: "Review or enter URLs" }
-                ]}
-                change={(value) => setManual(value === "manual")}
-              />
-              {input("issuer", "Issuer URL (optional)", { placeholder: origin })}
-              {manual && (
-                <>
-                  {input("authorization", "Authorization URL", {}, "Enter the authorization URL.")}
-                  {input("token", "Token URL", {}, "Enter the token URL.")}
-                  {input("revocation", "Revocation URL (optional)", {})}
-                </>
-              )}
+            <>
+              <p className="text-fg-muted">EnvoyOS first checks how this API signs people in.</p>
+              <Disclosure label="More options">
+                {input("issuer", "Sign-in server", { placeholder: origin })}
+                <label className="flex min-h-8 cursor-pointer items-center justify-between gap-3">
+                  Enter the addresses myself
+                  <Switch checked={manual} onCheckedChange={setManual} />
+                </label>
+                {manual && (
+                  <>
+                    {input("authorization", "Sign-in address", {}, "Enter the sign-in address.")}
+                    {input("token", "Token address", {}, "Enter the token address.")}
+                    {input("revocation", "Sign-out address", { placeholder: "Optional" })}
+                  </>
+                )}
+              </Disclosure>
               {(invalid || discover.message() !== undefined) && (
-                <p role="alert" className="text-danger">
-                  Couldn’t verify these settings. Check the issuer or enter the provider’s HTTPS endpoints.
+                <p role="alert" className="text-danger-fg">
+                  This sign-in couldn’t be checked. Enter the API’s own HTTPS addresses under More options.
                 </p>
               )}
-            </div>
+            </>
           ) :
           (
             <>
-              <dl className="grid gap-2 text-xs wrap-anywhere">
-                {[
-                  ["Issuer", review.issuer],
-                  ["Sign in", review.authorization],
-                  ["Token exchange", review.token],
-                  ["Registration", review.registration],
-                  ["Revocation", review.revocation]
-                ].map(([label, url]) =>
-                  url && (
-                    <div className="grid gap-1 sm:grid-cols-[7rem_1fr]" key={label}>
-                      <dt className="text-fg-muted">{label}</dt>
-                      <dd>{url}</dd>
-                    </div>
-                  )
-                )}
-              </dl>
-              <Choice
-                label="OAuth client"
-                options={[
-                  ...review.saved ? [{ id: "saved", name: "Use configured client" }] : [],
-                  ...review.metadata ? [{ id: "metadata", name: "Use client metadata document" }] : [],
-                  ...review.registration ? [{ id: "register", name: "Register automatically" }] : [],
-                  { id: "manual", name: "Enter client credentials" }
-                ]}
-                value={mode}
-                change={setMode}
-              />
-              {mode === "manual" && (
-                <>
-                  <label className="grid gap-1.5">
-                    Redirect URI<Input
-                      readOnly
-                      value={review.callback}
-                      onFocus={(event) => event.currentTarget.select()}
-                    />
-                  </label>
-                  <p className="text-xs text-fg-muted">
-                    Register this redirect URI with your provider. EnvoyOS saves the client for future sign-ins.
-                  </p>
-                  {input("clientId", "Client ID", { autoComplete: "off", maxLength: 2048 }, "Enter the client ID.")}
-                </>
-              )}
-              {(mode === "manual" || mode === "register") && (
-                <Choice label="Client authentication" options={methods} value={method} change={setMethod} />
-              )}
-              {mode === "manual" && method !== "none" && (
-                input("clientSecret", "Client secret", {
-                  type: "password",
-                  autoComplete: "new-password",
-                  maxLength: 2048
-                }, "Enter the client secret.")
-              )}
-              <section className="grid gap-2">
-                <strong>Permissions</strong>
-                <div className="grid max-h-44 gap-2 overflow-auto">
+              <fieldset className="grid min-w-0 gap-1.5">
+                <legend className="mb-1.5">What to ask for</legend>
+                <div className="grid max-h-40 overflow-auto overscroll-contain rounded-lg border border-hairline p-1">
                   {[...required, ...available].map((scope) => (
-                    <label key={scope} className="flex items-center gap-2 wrap-anywhere">
+                    <label
+                      key={scope}
+                      className="flex min-h-8 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1 hover:bg-hover"
+                    >
                       <Checkbox
                         disabled={required.includes(scope)}
                         checked={required.includes(scope) || extra.includes(scope)}
                         onCheckedChange={(checked) =>
                           setExtra(checked === true ? [...extra, scope] : extra.filter((item) => item !== scope))}
                       />
-                      {scope}
-                      {required.includes(scope) && <span className="ml-auto text-xs text-fg-muted">Required</span>}
+                      <span className="min-w-0 flex-1 wrap-anywhere">{scope}</span>
+                      {required.includes(scope) && <span className="text-xs text-fg-muted">Needed</span>}
+                      {scope === "offline_access" && <span className="text-xs text-fg-muted">Stay signed in</span>}
                     </label>
                   ))}
                 </div>
-                {input("scopes", "Additional scopes", { placeholder: "Separate with spaces" })}
-                <p className="text-xs text-fg-muted">
-                  EnvoyOS renews access when the provider issues a refresh token. Some providers require offline_access.
-                </p>
-              </section>
+              </fieldset>
+              {mode === "manual" && (
+                <>
+                  <Field>
+                    <FieldLabel>Give this address to the API</FieldLabel>
+                    <Input readOnly value={review.callback} onFocus={(event) => event.currentTarget.select()} />
+                  </Field>
+                  {input("clientId", "Client ID", { autoComplete: "off", maxLength: 2048 }, "Enter the client ID.")}
+                  {method !== "none" && input("clientSecret", "Client secret", {
+                    type: "password",
+                    autoComplete: "new-password",
+                    maxLength: 2048
+                  }, "Enter the client secret.")}
+                </>
+              )}
+              <Disclosure label="More options">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Choice
+                    label="Client"
+                    options={[
+                      ...review.saved ? [{ id: "saved", name: "The saved one" }] : [],
+                      ...review.metadata ? [{ id: "metadata", name: "Automatic" }] : [],
+                      ...review.registration ? [{ id: "register", name: "Register a new one" }] : [],
+                      { id: "manual", name: "Enter my own" }
+                    ]}
+                    value={mode}
+                    change={setMode}
+                  />
+                  {(mode === "manual" || mode === "register") && (
+                    <Choice label="Client secret" options={methods} value={method} change={setMethod} />
+                  )}
+                </div>
+                {input("scopes", "Also ask for", { placeholder: "Scopes, separated by spaces" })}
+                <dl className="grid gap-1.5 text-xs wrap-anywhere">
+                  {[
+                    ["Server", review.issuer],
+                    ["Sign in", review.authorization],
+                    ["Tokens", review.token],
+                    ["Client", review.registration],
+                    ["Sign out", review.revocation]
+                  ].map(([label, url]) =>
+                    url && (
+                      <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-2" key={label}>
+                        <dt className="text-fg-muted">{label}</dt>
+                        <dd>{url}</dd>
+                      </div>
+                    )
+                  )}
+                </dl>
+              </Disclosure>
               {failed && (
-                <p role="alert" className="text-danger">
-                  Couldn’t start sign-in. Check the client, scopes and permissions, or review the endpoints again.
+                <p role="alert" className="text-danger-fg">
+                  Sign-in couldn’t start. Check the client and what you ask for.
                 </p>
               )}
             </>
           )}
       </DialogBody>
       <DialogFooter>
-        <Button type="button" disabled={loading} onClick={() => review ? setReview(undefined) : back()}>Back</Button>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={loading}
+          onClick={() => review ? setReview(undefined) : back()}
+        >
+          Back
+        </Button>
         <Button type="submit" disabled={loading} loading={loading}>
-          {review ? "Continue to sign in" : "Check OAuth settings"}
+          {review ? "Continue to " + source.label : "Continue"}
         </Button>
       </DialogFooter>
     </form>

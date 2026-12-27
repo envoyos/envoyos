@@ -1,87 +1,139 @@
 /**
- * One connected account: its actions, sign-in, app access and recent requests.
+ * One connected account: which apps use it, how it signs in, and what it was used for.
  * @stability unstable
  * @since 0.0.1
  */
 import { useAtomValue } from "@envoyos/react/Runtime"
+import { Alert } from "@envoyos/ui/alert"
 import { Button } from "@envoyos/ui/button"
+import { useFormat } from "@envoyos/ui/format-provider"
+import { Identifier } from "@envoyos/ui/identifier"
+import { Input } from "@envoyos/ui/input"
+import { SettingsList, SettingsRow } from "@envoyos/ui/settings-list"
 import { useParams } from "@tanstack/react-router"
-import { Option } from "effect"
+import { Exit, Option } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
 import { NotFound } from "../../../components/NotFound.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
-import { humanize } from "../../../lib/humanize.ts"
-import { accountsAtom } from "../atoms/accounts.ts"
-import { bindingsAtom } from "../atoms/bindings.ts"
-import { AccountActions } from "../components/AccountActions.tsx"
-import { AccountDialog } from "../components/AccountDialog.tsx"
-import { useApiSignIn } from "../components/ApiSignIn.tsx"
+import { useWrite } from "../../../hooks/useWrite.ts"
+import { providerLabel } from "../../../lib/providers.ts"
+import { accountsAtom, renameAccount } from "../atoms/accounts.ts"
+import { AccessSwitches } from "../components/AccessSwitches.tsx"
 import { RecentRequests } from "../components/RecentRequests.tsx"
-import type { Account } from "../model/account.ts"
+import { RecordDetails } from "../components/RecordDetails.tsx"
+import { useAccountActions } from "../components/useAccountActions.tsx"
+import { type Account, accountHealth } from "../model/account.ts"
+import { accountActions } from "../model/accountActions.ts"
 
-function AppAccess({ account }: { account: string }) {
-  const { href } = useScreen()
-  const bindings = Option.getOrElse(AsyncResult.value(useAtomValue(bindingsAtom)), () => [])
-  const linked = bindings.filter(({ connection }) => connection === account)
-
-  if (!linked.length) return null
+function Rename({ account }: { account: Account }) {
+  const { notify } = useScreen()
+  const rename = useWrite(renameAccount(account.id))
+  const [label, setLabel] = useState(account.label)
+  const next = label.trim()
+  const changed = next !== account.label && next !== ""
 
   return (
-    <section className="my-5">
-      <h3 className="mb-3 font-medium">App access</h3>
-      <ol className="ml-1 border-l border-hairline">
-        {linked.map((binding) => (
-          <li key={binding.id} className="relative pb-4 pl-4 text-xs last:pb-0">
-            <span className="absolute top-1 -left-[4.5px] size-2 rounded-full border border-icon-muted bg-bg" />
-            <span className="font-medium">{binding.slot}</span>
-            <span className="ml-3 text-fg-muted">{binding.app}</span>
-            <p className="mt-1 text-fg-muted">{binding.operations.map(humanize).join(", ")}</p>
-            <a className="mt-1 inline-block hover:underline" href={href("bindings", binding.id)}>View app access</a>
-          </li>
-        ))}
-      </ol>
-    </section>
+    <SettingsRow title="Name" hint={rename.message()}>
+      <form
+        className="flex items-center gap-2"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (!changed) return
+
+          void rename.submit({ label: next, description: account.description ?? "" }).then((exit) => {
+            if (Exit.isSuccess(exit)) notify("Name saved")
+          })
+        }}
+      >
+        <Input
+          aria-label="Name"
+          className="w-52"
+          maxLength={128}
+          value={label}
+          onChange={(event) => setLabel(event.currentTarget.value)}
+        />
+        {changed && <Button type="submit" size="sm" loading={rename.pending}>Save</Button>}
+      </form>
+    </SettingsRow>
   )
 }
 
 function Details({ account }: { account: Account }) {
-  const [open, setOpen] = useState(false)
-  const { signIn, waiting, failed } = useApiSignIn()
+  const format = useFormat()
+  const controls = useAccountActions(account)
+  const { test, reconnect, disconnect } = accountActions
+
+  const health = accountHealth(account)
+  const connected = disconnect.available(account)
+  const service = providerLabel("account", account.provider)
+  const signIn = account.provider === "openapi"
+    ? account.oauth ? "Signs in on its own page" : "To change its key, disconnect it and add it again"
+    : account.oauth
+    ? "Signed in with " + service
+    : account.provider === "workspace"
+    ? "Built in"
+    : "Uses a key"
 
   return (
-    <>
-      <AccountActions account={account} />
-      {account.oauth === true && (
-        <>
-          <Button
-            size="sm"
-            variant="secondary"
-            loading={waiting}
-            disabled={waiting}
-            onClick={() => signIn({ reconnect: account.id })}
+    <div className="grid gap-6">
+      {health === "Needs reconnecting" && (
+        <Alert
+          tone="warning"
+          action={reconnect.available(account) && (
+            <Button size="sm" loading={controls.reconnecting} onClick={controls.reconnect}>Reconnect</Button>
+          )}
+        >
+          {service} no longer accepts this sign-in. Apps wait until you reconnect.
+        </Alert>
+      )}
+      {health === "Having trouble" && (
+        <Alert tone="warning">{service} is refusing requests right now. EnvoyOS keeps trying.</Alert>
+      )}
+      {connected && (
+        <SettingsList title="Apps that can use it" level={3}>
+          <AccessSwitches account={account} />
+        </SettingsList>
+      )}
+      <SettingsList title="Account" level={3}>
+        <Rename key={account.label} account={account} />
+        {(reconnect.available(account) || test.available(account) || account.provider === "openapi") && (
+          <SettingsRow
+            title="Sign-in"
+            hint={signIn + (account.checked ? ". Checked " + format.ago(account.checked, Date.now()) + "." : ".")}
           >
-            Reconnect account
-          </Button>
-          <p className="mt-3 text-xs text-fg-muted">
-            Reconnecting the same account keeps its app access. If you grant fewer permissions, review app access again.
-          </p>
-          {failed && <p role="alert">Couldn’t reconnect. Check the client registration and your session.</p>}
-        </>
-      )}
-      {!["openapi", "google", "workspace"].includes(account.provider) && (
-        <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>Rotate API key</Button>
-      )}
-      {open && <AccountDialog current={account} close={() => setOpen(false)} />}
-      <p className="mt-2 text-xs text-fg-muted">
-        {account.oauth === true ? "OAuth / " + (account.origin ?? "") : account.provider === "openapi"
-          ? "To replace a key, disconnect this account and import the document again."
-          : "A connection test checks access without sending a message."}
-      </p>
-      <AppAccess account={account.id} />
+            {test.available(account) && (
+              <Button size="sm" variant="secondary" loading={controls.checking} onClick={controls.check}>
+                Check now
+              </Button>
+            )}
+            {reconnect.available(account) && health !== "Needs reconnecting" && (
+              <Button size="sm" variant="secondary" loading={controls.reconnecting} onClick={controls.reconnect}>
+                {account.oauth ? "Reconnect" : "Change key"}
+              </Button>
+            )}
+          </SettingsRow>
+        )}
+        {connected && (
+          <SettingsRow title="Disconnect" hint="Apps stop using it right away.">
+            <Button size="sm" variant="danger-soft" onClick={controls.disconnect}>Disconnect</Button>
+          </SettingsRow>
+        )}
+      </SettingsList>
       <RecentRequests match={(request) => request.connection === account.id} />
-    </>
+      <RecordDetails
+        rows={[
+          ["Service", service],
+          ["Signed in as", account.subject],
+          ["Address", account.origin],
+          ["Allowed", account.scopes?.join(", ")],
+          ["Connected", account.createdAt ? format.dateTime(account.createdAt) : undefined],
+          ["ID", <Identifier key="id" value={account.id} />]
+        ]}
+      />
+      {controls.dialog}
+    </div>
   )
 }
 
@@ -100,7 +152,7 @@ export function AccountScreen() {
   if (!account) {
     return AsyncResult.isSuccess(result) && (
       <NotFound
-        title="We couldn’t find this connected account"
+        title="We couldn’t find this account"
         description="It may have been removed."
         back={{ href: href(view.page), label: "Back to " + name.toLowerCase() }}
       />

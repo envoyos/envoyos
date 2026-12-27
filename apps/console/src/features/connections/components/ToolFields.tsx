@@ -1,13 +1,19 @@
 /**
- * Generate controls for scalar properties. Nested inputs remain editable as JSON.
+ * Inputs for a tool's plain fields. Nested values stay editable as JSON.
  * @stability unstable
  * @since 0.0.1
  */
-import { useAtomValue } from "@envoyos/react/Runtime"
+import { useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
+import { Button } from "@envoyos/ui/button"
+import { Field, FieldLabel } from "@envoyos/ui/field"
 import { Input } from "@envoyos/ui/input"
+import { NumberInput } from "@envoyos/ui/number-input"
+import { SkeletonBox } from "@envoyos/ui/skeleton"
+import { Switch } from "@envoyos/ui/switch"
 import { Option, Schema } from "effect"
+import { AsyncResult } from "effect/reactivity"
+import type { ReactNode } from "react"
 
-import { Choice } from "../../../components/Choice.tsx"
 import { humanize } from "../../../lib/humanize.ts"
 import { toolSchemaAtom } from "../atoms/tools.ts"
 
@@ -15,67 +21,101 @@ const readObject = Schema.decodeUnknownOption(Schema.JsonObject)
 
 const jsonObject = (value: unknown) => Option.getOrUndefined(readObject(value))
 
+const plain = new Set(["integer", "number", "boolean", "string"])
+
 /**
- * Inputs for the scalar properties of operation `name`, edited into `value`.
+ * One input for each plain property of operation `name`, edited into `value`. `children` renders the JSON view, and
+ * hears whether the tool also takes nested values.
  * @stability unstable
  * @category components
  * @since 0.0.1
  */
-export function ToolFields(
-  { name, value, change }: { name: string; value: Schema.JsonObject; change: (value: Schema.JsonObject) => void }
-) {
+export function ToolFields({ name, value, change, children }: {
+  name: string
+  value: Schema.JsonObject
+  change: (value: Schema.JsonObject) => void
+  children: (nested: boolean) => ReactNode
+}) {
   const result = useAtomValue(toolSchemaAtom(name))
-  if (result._tag !== "Success") {
+  const refresh = useAtomRefresh(toolSchemaAtom(name))
+
+  if (AsyncResult.isFailure(result)) {
     return (
-      <p role="status">{result._tag === "Failure" ? "Use JSON while the schema is unavailable." : "Loading fields…"}</p>
+      <>
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-fg-muted">
+          Couldn’t load the fields.
+          <Button type="button" size="sm" variant="secondary" onClick={refresh}>Try again</Button>
+        </div>
+        {children(true)}
+      </>
     )
   }
-  const fields = jsonObject(jsonObject(result.value.input.schema)?.properties)
+  if (!AsyncResult.isSuccess(result)) {
+    return (
+      <div role="status" className="grid gap-1.5">
+        <span className="sr-only">Loading fields</span>
+        <SkeletonBox width={64} height={12} />
+        <SkeletonBox width="100%" height={32} radius={8} />
+      </div>
+    )
+  }
+
+  const schema = jsonObject(result.value.input.schema)
+  const required = Array.isArray(schema?.required) ? schema.required : []
+  const properties = Object.entries(jsonObject(schema?.properties) ?? {}).map(([key, property]) =>
+    [key, jsonObject(property)] as const
+  )
+  const fields = properties.filter(([, field]) => plain.has(String(field?.type)))
+
+  function set(key: string, next: Schema.Json | undefined) {
+    const { [key]: _, ...rest } = value
+    change(next === undefined ? rest : { ...rest, [key]: next })
+  }
 
   return (
     <>
-      {fields && (
-        <div className="grid gap-2 @min-[540px]:grid-cols-2">
-          {Object.entries(fields).map(([key, property]) => {
-            const field = jsonObject(property)
-            if (!field || !["integer", "number", "boolean", "string"].includes(String(field.type))) return null
+      {fields.length > 0 && (
+        <div className="grid gap-3 @min-[540px]:grid-cols-2">
+          {fields.map(([key, field]) => {
+            const current = value[key]
+            const label = humanize(key)
 
-            const set = (input: string) => {
-              const next = { ...value }
-              if (!input) delete next[key]
-              else {
-                next[key] = field.type === "boolean"
-                  ? input === "true"
-                  : field.type === "string"
-                  ? input
-                  : Number(input)
-              }
-              change(next)
+            if (field?.type === "boolean") {
+              return (
+                <label key={key} className="flex min-h-8 cursor-pointer items-center justify-between gap-3">
+                  {label}
+                  <Switch checked={current === true} onCheckedChange={(checked) => set(key, checked)} />
+                </label>
+              )
             }
-            const current = String(value[key] ?? "")
-            if (field.type === "boolean") {
-              return <Choice key={key} label={humanize(key)} options={["true", "false"]} value={current} change={set} />
+            if (field?.type === "integer" || field?.type === "number") {
+              return (
+                <div key={key} className="grid content-start gap-1.5">
+                  <span aria-hidden="true">{label}</span>
+                  <NumberInput
+                    aria-label={label}
+                    placeholder={required.includes(key) ? "" : "Optional"}
+                    value={typeof current === "number" ? current : null}
+                    onValueChange={(next) => set(key, next ?? undefined)}
+                  />
+                </div>
+              )
             }
 
             return (
-              <label key={key} className="grid gap-1">
-                {humanize(key)}
+              <Field key={key}>
+                <FieldLabel>{label}</FieldLabel>
                 <Input
-                  value={current}
-                  type={field.type === "string" ? "text" : "number"}
-                  onChange={(event) => set(event.target.value)}
+                  value={typeof current === "string" ? current : ""}
+                  placeholder={required.includes(key) ? undefined : "Optional"}
+                  onChange={(event) => set(key, event.target.value || undefined)}
                 />
-              </label>
+              </Field>
             )
           })}
         </div>
       )}
-      <details>
-        <summary className="cursor-pointer">Input and output schemas</summary>
-        <pre className="max-h-64 overflow-auto p-2 text-xs whitespace-pre-wrap wrap-anywhere">
-          {JSON.stringify(result.value, null, 2)}
-        </pre>
-      </details>
+      {children(properties.length > fields.length)}
     </>
   )
 }

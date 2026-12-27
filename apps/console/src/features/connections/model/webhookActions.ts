@@ -13,9 +13,9 @@ import type { Delivery, Webhook } from "./webhook.ts"
  * @since 0.0.1
  */
 export const webhookActions = {
-  enable: { label: "Enable webhook", receipt: "Webhook enabled", danger: false, available: (hook) => !hook.enabled },
-  disable: { label: "Disable webhook", receipt: "Webhook disabled", danger: true, available: (hook) => hook.enabled },
-  rotate: { label: "Rotate signing key", receipt: "Signing key rotated", danger: false, available: () => true }
+  enable: { label: "Turn on", receipt: "Webhook turned on", danger: false, available: (hook) => !hook.enabled },
+  disable: { label: "Turn off", receipt: "Webhook turned off", danger: true, available: (hook) => hook.enabled },
+  rotate: { label: "Replace key", receipt: "Signing key replaced", danger: false, available: () => true }
 } satisfies Record<string, RecordAction<Webhook>>
 
 /**
@@ -26,8 +26,8 @@ export const webhookActions = {
  */
 export const deliveryActions = {
   redeliver: {
-    label: "Retry delivery",
-    receipt: "Delivery retry requested",
+    label: "Send again",
+    receipt: "Sending again",
     danger: false,
     available: (delivery) => delivery.direction === "outgoing" && delivery.state === "failed"
   }

@@ -1,118 +1,143 @@
 /**
- * Connected accounts grouped by health, with the open account beside the list.
+ * Connected accounts: whether each one works, and which apps use it.
  * @stability unstable
  * @since 0.0.1
  */
-import { Button } from "@envoyos/ui/button"
-import { useParams, useRouterState } from "@tanstack/react-router"
+import { useAtomValue } from "@envoyos/react/Runtime"
+import { Alert } from "@envoyos/ui/alert"
+import { Button, buttonVariants } from "@envoyos/ui/button"
+import { DropdownMenuItem } from "@envoyos/ui/dropdown-menu"
+import { PlusIcon } from "@envoyos/ui/icons"
+import { useNavigate, useParams, useRouterState } from "@tanstack/react-router"
+import { Option } from "effect"
+import { AsyncResult } from "effect/reactivity"
 import { useState } from "react"
 
 import { QueryState } from "../../../components/QueryState.tsx"
 import { ResourceList } from "../../../components/ResourceList.tsx"
-import { StatusValue } from "../../../components/Status.tsx"
+import { RowMenu } from "../../../components/RowMenu.tsx"
 import { useScreen } from "../../../hooks/useScreen.ts"
 import { accountsAtom } from "../atoms/accounts.ts"
-import { AccountDialog } from "../components/AccountDialog.tsx"
-import { BindingDialog } from "../components/BindingDialog.tsx"
-import { ConnectionHeader } from "../components/ConnectionHeader.tsx"
+import { serviceAppsAtom } from "../atoms/apps.ts"
+import { bindingsAtom } from "../atoms/bindings.ts"
+import { ConnectDialog } from "../components/ConnectDialog.tsx"
 import { ConnectionsSkeleton } from "../components/ConnectionsSkeleton.tsx"
-import { type Account, accountHealth } from "../model/account.ts"
-import { googleResult } from "../model/googleResult.ts"
-import { accountList } from "../model/listings.ts"
+import { useAccountActions } from "../components/useAccountActions.tsx"
+import { type Account, accountHealth, accountRow } from "../model/account.ts"
+import { accountActions } from "../model/accountActions.ts"
+import { consentResult } from "../model/consentResult.ts"
+import { accountList, accountRecord, type AccountRow } from "../model/listings.tsx"
 import { rememberSetup, setupReturn } from "../model/setupReturn.ts"
 
-function search(state: { location: { searchStr: string } }, key: string) {
-  return new URLSearchParams(state.location.searchStr).get(key)
+function RowActions({ account }: { account: AccountRow }) {
+  const controls = useAccountActions(account)
+  const available = (["test", "reconnect", "disconnect"] as const).filter((action) =>
+    accountActions[action].available(account)
+  )
+  const broken = accountHealth(account) === "Needs reconnecting" && available.includes("reconnect")
+  const run = { test: controls.check, reconnect: controls.reconnect, disconnect: controls.disconnect }
+
+  return (
+    <span className="relative z-10 flex items-center justify-end gap-2">
+      {broken && (
+        <Button size="sm" variant="secondary" loading={controls.reconnecting} onClick={controls.reconnect}>
+          Reconnect
+        </Button>
+      )}
+      {available.length > 0 && (
+        <RowMenu label={account.label}>
+          {available.map((action) => (
+            <DropdownMenuItem key={action} destructive={accountActions[action].danger} onSelect={run[action]}>
+              {accountActions[action].label}
+            </DropdownMenuItem>
+          ))}
+        </RowMenu>
+      )}
+      {controls.dialog}
+    </span>
+  )
 }
 
-function ConsentResult({ accounts }: { accounts: ReadonlyArray<Account> }) {
+// What a provider's sign-in page answered. Success opens the apps step; a failure says what to do.
+function useConsentResult(accounts: ReadonlyArray<Account>) {
   const { href } = useScreen()
-  const code = useRouterState({ select: (state) => search(state, "google") })
-  const oauth = useRouterState({ select: (state) => search(state, "oauth") })
-  const imported = useRouterState({ select: (state) => search(state, "imported") })
-  const [grant, setGrant] = useState(false)
-
-  const result = googleResult(code) ??
-    (oauth
-      ? {
-        failed: oauth !== "connected",
-        message: oauth === "connected"
-          ? "Account connected."
-          : "Connection failed. Check provider settings and try again."
-      }
-      : undefined)
+  const navigate = useNavigate()
+  const search = useRouterState({ select: (state) => state.location.searchStr })
+  const params = new URLSearchParams(search)
+  const result = consentResult(params)
+  const account = result && !result.failed ? params.get("account") : null
   const back = result && !result.failed ? setupReturn("provider") : null
+
+  return {
+    notice: result && (result.failed || back || !account) && (
+      <div className="px-3 pt-3 @min-[720px]:px-[22px]">
+        <Alert
+          tone={result.failed ? "danger" : "success"}
+          announce
+          action={
+            <span className="flex gap-2">
+              {back && (
+                <a
+                  className={buttonVariants({ size: "sm" })}
+                  href={back}
+                  onClick={() => rememberSetup("provider", "")}
+                >
+                  Continue setup
+                </a>
+              )}
+              <a className={buttonVariants({ size: "sm", variant: "ghost" })} href={href("accounts")}>Dismiss</a>
+            </span>
+          }
+        >
+          {result.message}
+        </Alert>
+      </div>
+    ),
+    // An app that sent the owner here gets the account back, so its own page asks what comes next.
+    connected: account && !back && accounts.some((item) => item.id === account) ? account : undefined,
+    dismiss: () => void navigate({ to: "/accounts", search: true, replace: true })
+  }
+}
+
+const listing = { ...accountList, actions: (row: AccountRow) => <RowActions account={row} /> }
+
+function Accounts({ accounts }: { accounts: ReadonlyArray<Account> }) {
+  const { connectionId } = useParams({ strict: false })
+  const bindings = Option.getOrElse(AsyncResult.value(useAtomValue(bindingsAtom)), () => [])
+  const apps = Option.getOrElse(AsyncResult.value(useAtomValue(serviceAppsAtom)), () => [])
+  const [adding, add] = useState(false)
+  const { notice, connected, dismiss } = useConsentResult(accounts)
+
+  const rows = accounts.map((account) =>
+    accountRow(
+      account,
+      apps.filter((app) => bindings.some((row) => row.active && row.connection === account.id && row.app === app.id))
+    )
+  )
 
   return (
     <>
-      {imported && oauth === "connected" && !back && accounts.some((row) => row.id === imported && row.oauth) && (
-        <div className="px-4">
-          <Button onClick={() => setGrant(true)}>Grant app access</Button>
-          {grant && <BindingDialog initialAccount={imported} close={() => setGrant(false)} />}
-        </div>
-      )}
-      {result && (
-        <p
-          role={result.failed ? "alert" : "status"}
-          className={"px-3 py-2 text-xs @min-[720px]:px-[22px] " + (result.failed ? "text-danger" : "text-fg-muted")}
-        >
-          {result.message} {back && (
-            <a href={back} className="underline" onClick={() => rememberSetup("provider", "")}>
-              Continue setup
-            </a>
-          )} <a className="underline" href={href("accounts")}>Dismiss</a>
-        </p>
-      )}
+      <ResourceList
+        listing={listing}
+        record={accountRecord}
+        header={notice}
+        rows={rows}
+        selected={rows.find(({ id }) => id === connectionId)}
+        action={
+          <Button size="sm" onClick={() => add(true)}>
+            <PlusIcon size={14} />
+            Connect account
+          </Button>
+        }
+      />
+      {adding && <ConnectDialog close={() => add(false)} />}
+      {connected && !adding && <ConnectDialog key={connected} account={connected} close={dismiss} />}
     </>
   )
 }
 
-function Accounts({ accounts }: { accounts: ReadonlyArray<Account> }) {
-  const { connectionId } = useParams({ strict: false })
-  const [selection, select] = useState<string>()
-
-  const groups = new Map<string, Array<Account>>()
-  for (const account of accounts) {
-    const label = accountHealth(account)
-    groups.set(label, [...groups.get(label) ?? [], account])
-  }
-  const active = selection && groups.has(selection) ? selection : undefined
-  const selected = accounts.find(({ id }) => id === connectionId)
-
-  return (
-    <ResourceList
-      listing={accountList}
-      header={
-        <>
-          <ConnectionHeader title="Connected accounts" label="Connect account">
-            {(close) => <AccountDialog close={close} />}
-          </ConnectionHeader>
-          <ConsentResult accounts={accounts} />
-        </>
-      }
-      rows={active ? groups.get(active) ?? accounts : accounts}
-      selected={selected}
-    >
-      <div className="flex flex-wrap gap-2 px-3 pt-4 @min-[720px]:px-[22px]" aria-label="Account health" role="group">
-        {[[undefined, accounts] as const, ...groups].map(([label, items]) => (
-          <button
-            type="button"
-            key={label ?? "all"}
-            aria-pressed={active === label}
-            onClick={() => select(label)}
-            className="focus-ring flex items-center gap-2 rounded-lg motion-safe:transition-colors motion-safe:duration-150 border border-hairline px-3 py-2 text-xs text-fg-muted hover:bg-hover aria-pressed:bg-selected aria-pressed:text-fg"
-          >
-            {label ? <StatusValue name={label} /> : "All accounts"}
-            <span className="tabular-nums">{items.length}</span>
-          </button>
-        ))}
-      </div>
-    </ResourceList>
-  )
-}
-
 /**
- * List the owner's accounts. The open account's route renders its controls beside its properties.
+ * List the owner's accounts. The open account's route renders its page.
  * @stability unstable
  * @category components
  * @since 0.0.1

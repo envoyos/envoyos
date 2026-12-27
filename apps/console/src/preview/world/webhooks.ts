@@ -63,7 +63,7 @@ export const webhooks = (cast: Cast, now: number): {
       enabled: true,
       version: index === 0 ? 2 : 1,
       rejected: index === 0 ? 1 : 0,
-      lastFailure: index === 0 ? "Invalid signature" : failing ? "Destination answered 502" : null,
+      lastFailure: index === 0 ? "SignatureOrTime" : null,
       lastRejected: index === 0 ? now - 25 * minute : null
     })
     histories.push({

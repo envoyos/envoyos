@@ -13,11 +13,6 @@ import { Atom } from "effect/reactivity"
 import { endpointWrite } from "../../../atoms/endpointWrite.ts"
 import type { Execution } from "../model/toolOperation.ts"
 
-const Review = Schema.Struct({
-  receipt: Schema.Struct({ id: Schema.String, digest: Schema.String }),
-  request: Schema.Struct({ input: Schema.Record(Schema.String, Schema.Unknown) })
-})
-
 /**
  * Recent tool calls, newest first.
  * @stability unstable
@@ -33,28 +28,16 @@ export const executionsAtom = Atom.mapResult(
 )
 
 /**
- * The exact pending request of one call, with the digest a decision must name.
+ * The exact input of one pending call, with the digest a decision must name. Read only while its page is open.
  * @stability unstable
- * @category models
+ * @category queries
  * @since 0.0.1
  */
-export type ReviewedCall = typeof Review.Type
-
-/**
- * Read the exact input of one pending call. The input is fetched only when the owner opens its review.
- * @stability unstable
- * @category writes
- * @since 0.0.1
- */
-export const reviewOperation = Atom.family((id: string) =>
-  EnvoyosApiClient.runtime.fn<void>()(
-    Effect.fnUntraced(function*() {
-      const client = yield* EnvoyosApiClient
-      const review: ReviewedCall = yield* client.integrations.review({ params: { id } }).pipe(endpointWrite([]))
-
-      return review
-    })
-  ).pipe(Atom.setIdleTTL(0))
+export const reviewAtom = Atom.family((id: string) =>
+  EnvoyosApiClient.query("integrations", "review", {
+    params: { id },
+    reactivityKeys: queryKeys.executions.detail(id)
+  }).pipe(Atom.setIdleTTL(0))
 )
 
 /**

@@ -25,9 +25,21 @@ import * as ollama from "./ollama/Endpoint.ts"
 import * as openai from "./openai/Request.ts"
 import * as openrouter from "./openrouter/Endpoint.ts"
 
-const adapters = { anthropic, cloudflare, compatible, google, ollama, openai, openrouter }
+const fixed = {
+  anthropic: anthropic.endpoint,
+  google: google.endpoint,
+  openai: openai.endpoint,
+  openrouter: openrouter.endpoint
+}
 
-const endpoint = Effect.fnUntraced(function*(profile: Pick<Profile, "provider">) {
+const addressed = { cloudflare: cloudflare.endpoint, compatible: compatible.endpoint, ollama: ollama.endpoint }
+
+/**
+ * The origin and API prefix of a profile's provider. Fails with `Denied` for an address the provider's policy refuses.
+ *
+ * @internal
+ */
+export const endpoint = Effect.fnUntraced(function*(profile: Pick<Profile, "provider" | "baseUrl">) {
   const { fixture } = yield* AIConfig
 
   if (fixture !== undefined) {
@@ -36,7 +48,11 @@ const endpoint = Effect.fnUntraced(function*(profile: Pick<Profile, "provider">)
     return fixture + "/v1"
   }
 
-  return yield* adapters[profile.provider].endpoint
+  const { provider, baseUrl } = profile
+
+  return yield* provider === "cloudflare" || provider === "compatible" || provider === "ollama"
+    ? addressed[provider](baseUrl)
+    : fixed[provider]
 })
 
 /**
@@ -218,17 +234,18 @@ export const dispatch = Effect.fnUntraced(
 )
 
 /**
- * Read the model inventory from the same allowlisted origin used by generation.
- * Some compatible servers expose no model listing.
+ * Read the model inventory from the same allowlisted origin used by generation. `baseUrl` is the address of a
+ * compatible, Ollama or Cloudflare provider. Fails with `Denied` for a refused key, and with `Invalid` for another
+ * refusal, such as a compatible server without a model listing.
  *
  * @stability unstable
  * @category queries
  * @since 0.0.1
  */
 export const discover = Effect.fn("AI.discover")(
-  function*(provider: Profile["provider"], key?: Redacted.Redacted<string>) {
+  function*(provider: Profile["provider"], key?: Redacted.Redacted<string>, baseUrl?: string) {
     if (!key && provider !== "ollama") return yield* reject("Denied")
-    const base = yield* endpoint({ provider })
+    const base = yield* endpoint({ provider, ...baseUrl !== undefined && { baseUrl } })
     const client = HttpClient.withScope(yield* HttpClient.HttpClient)
     const get = Effect.fnUntraced(function*(url: string) {
       const request = HttpClientRequest.get(url)
@@ -244,7 +261,7 @@ export const discover = Effect.fn("AI.discover")(
       if (result.status < 200 || result.status >= 300) {
         const explanation = yield* explain(result, key ? [Redacted.value(key)] : [])
 
-        return yield* reject(result.status === 429 ? "Limited" : "Unavailable", explanation)
+        return yield* reject(result.status >= 500 ? "Unavailable" : refusal(result.status), explanation)
       }
 
       const chunks = yield* Stream.runCollect(bounded(result.stream))

@@ -119,7 +119,7 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Model gateway", (it) => {
 
         const discover = Connections.test(actor, id, provider)
 
-        yield* discover.pipe(expectFailure({ _tag: "AIError", reason: "Unavailable" }))
+        yield* discover.pipe(expectFailure({ _tag: "AIError", reason: "Denied" }))
         yield* Connections.update(actor, id, { provider, key: Redacted.make(token) })
         assert.deepEqual(yield* discover, ["cloud"])
         assert.isFalse(Schema.is(EvaluationRequest)({ ...probe, consent: false }))

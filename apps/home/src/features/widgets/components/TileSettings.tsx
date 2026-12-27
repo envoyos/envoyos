@@ -1,8 +1,10 @@
 /**
- * The settings form of one tile, for the Configure dialog and the gallery. It loads with them, never with the desktop.
+ * The settings of one tile as rows of a `SettingsList`, for the Configure dialog and the gallery. It loads with them, never with the desktop.
  * @stability unstable
  * @since 0.0.1
  */
+import { SettingsRow } from "@envoyos/ui/settings-list"
+
 import { Choice } from "../../../components/Choice.tsx"
 import type { DesktopBoard } from "../hooks/useBoard.ts"
 import type { Tile } from "../model/board.ts"
@@ -37,15 +39,14 @@ export function TileSettings({ board, tile, configure }: {
   return (
     <>
       {item.widget.settings?.map((s) => (
-        <div className="grid gap-2" key={s.id}>
-          {s.label}
+        <SettingsRow key={s.id} title={s.label}>
           <Choice
             label={s.label}
             options={s.options.map((value) => ({ label: value, value }))}
             value={settings[s.id] ?? s.options[0]}
             onValueChange={(value) => configure({ ...settings, [s.id]: value })}
           />
-        </div>
+        </SettingsRow>
       ))}
     </>
   )

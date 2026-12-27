@@ -298,13 +298,16 @@ export function Shortcuts(
             <Button
               variant="unstyled"
               size="custom"
-              className="grid size-7 place-items-center rounded-full bg-black/20 text-white"
+              className="grid size-7 place-items-center rounded-full"
               key={i}
               aria-label={"Desktop page " + (i + 1)}
               aria-current={i === current ? "page" : undefined}
               onClick={() => turn(i)}
             >
-              {i === current ? "●" : "○"}
+              <span
+                className={"size-2 rounded-full shadow-sm transition-colors " +
+                  (i === current ? "bg-white" : "bg-white/45")}
+              />
             </Button>
           ))}
         </div>

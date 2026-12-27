@@ -4,6 +4,7 @@
  * @since 0.0.1
  */
 import { Button } from "@envoyos/ui/button"
+import { Empty } from "@envoyos/ui/empty"
 import { FileInput } from "@envoyos/ui/file-input"
 import { useFormat } from "@envoyos/ui/format-provider"
 import { IconButton } from "@envoyos/ui/icon-button"
@@ -40,7 +41,7 @@ export function WebLibrary({ library, add }: { library: ReturnType<typeof useWeb
     <section className="space-y-4 text-[13px]">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="font-medium">Web widgets</h3>
+          <h3 className="text-base font-semibold tracking-tight text-ink">Web widgets</h3>
           <p className="mt-1 text-xs text-fg-muted">
             {limit
               ? "Remove a package to install another."
@@ -102,18 +103,18 @@ export function WebLibrary({ library, add }: { library: ReturnType<typeof useWeb
         </div>
       )}
       {!pending && ready && !items.length && (
-        <div className="grid justify-items-center gap-2 rounded-xl border border-dashed border-hairline px-5 py-10 text-center">
-          <Boxes size={26} className="text-icon" />
-          <p className="font-medium">Bring your own widget</p>
-          <p className="max-w-80 text-xs text-fg-muted">
-            Zip an index.html file with its styles and scripts. Include widget.json to add custom controls.
-          </p>
-        </div>
+        <Empty
+          className="mx-auto max-w-md"
+          level={4}
+          icon={<Boxes />}
+          title="Bring your own widget"
+          description="Zip an index.html file with its styles and scripts. Add widget.json for custom controls."
+        />
       )}
-      <div className="divide-y divide-hairline">
+      <div className="panel-surface divide-y divide-divider overflow-hidden rounded-xl bg-panel shadow-card empty:hidden">
         {items.map((item) => (
-          <div key={item.id} className="flex flex-wrap items-center gap-2 py-3">
-            <div className="mr-auto min-w-0 flex-1 basis-36 wrap-anywhere">
+          <div key={item.id} className="flex flex-wrap items-center gap-2 px-4 py-3">
+            <div className="me-auto min-w-0 flex-1 basis-36 wrap-anywhere">
               <h4 className="font-medium">{item.name}</h4>
               <p className="text-xs text-fg-muted">{item.description || item.manifest.author}</p>
             </div>
@@ -130,10 +131,10 @@ export function WebLibrary({ library, add }: { library: ReturnType<typeof useWeb
               (
                 <div className="flex items-center gap-1">
                   <IconButton aria-label={"Export " + item.name} onClick={() => download(item)}>
-                    <DownloadIcon size={15} />
+                    <DownloadIcon size={16} />
                   </IconButton>
                   <IconButton aria-label={"Remove " + item.name} onClick={() => confirm(item.id)}>
-                    <Trash2Icon size={15} />
+                    <Trash2Icon size={16} />
                   </IconButton>
                   <Button size="sm" variant="secondary" onClick={() => add(item.id)}>
                     <PlusIcon />Add

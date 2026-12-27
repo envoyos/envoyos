@@ -4,13 +4,15 @@
  * @since 0.0.1
  */
 import { Button } from "@envoyos/ui/button"
+import { IconButton } from "@envoyos/ui/icon-button"
 import { ClockIcon, XIcon } from "@envoyos/ui/icons"
-import { Label } from "@envoyos/ui/label"
+import { SettingsList, SettingsRow } from "@envoyos/ui/settings-list"
 import { Switch } from "@envoyos/ui/switch"
 import { TimePicker } from "@envoyos/ui/time-picker"
 import { useState } from "react"
 
 import { Choice } from "../../../components/Choice.tsx"
+import { Choices } from "../../home/components/Choices.tsx"
 import { type Card, needsDownload, type Preferences } from "../model/catalog.ts"
 import { Thumbnail } from "./Media.tsx"
 
@@ -42,25 +44,17 @@ export function Rotation({ prefs: p, cards }: { prefs: Preferences; cards: Reado
     : true
 
   return (
-    <div className="space-y-4 p-4 @3xl:p-5">
-      <div className="flex flex-wrap gap-1">
-        {["Playlist", "Schedule", "Adaptive", "Daily"].map((option) => (
-          <Button
-            key={option}
-            variant={mode === option ? "secondary" : "ghost"}
-            className="pointer-coarse:h-10"
-            aria-pressed={mode === option}
-            onClick={() => setMode(option)}
-          >
-            {option}
-          </Button>
-        ))}
-      </div>
+    <div className="mx-auto grid max-w-3xl gap-4 p-4 @3xl:p-5">
+      <Choices
+        name="Change wallpaper by"
+        value={mode}
+        options={["Playlist", "Schedule", "Adaptive", "Daily"].map((option) => ({ value: option, label: option }))}
+        change={setMode}
+      />
       {mode === "Playlist" && (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              Change every
+          <SettingsList>
+            <SettingsRow title="Change every">
               <Choice
                 label="Change every"
                 className="w-28"
@@ -68,12 +62,12 @@ export function Rotation({ prefs: p, cards }: { prefs: Preferences; cards: Reado
                 options={intervals}
                 onValueChange={(interval) => change({ interval: Number(interval) })}
               />
-            </div>
-            <Label className="flex items-center gap-2">
-              Shuffle<Switch checked={r.random} onCheckedChange={(random) => change({ random })} />
-            </Label>
-          </div>
-          <p className="text-xs text-fg-muted">Select wallpapers in playback order.</p>
+            </SettingsRow>
+            <SettingsRow title="Shuffle">
+              <Switch aria-label="Shuffle" checked={r.random} onCheckedChange={(random) => change({ random })} />
+            </SettingsRow>
+          </SettingsList>
+          <p className="px-1 text-fg-muted">Pick wallpapers in the order they should play.</p>
           <div className="grid grid-cols-2 gap-3 @md:grid-cols-3 @4xl:grid-cols-4">
             {choices.map((card) => {
               const position = playlist.indexOf(card.id)
@@ -109,19 +103,19 @@ export function Rotation({ prefs: p, cards }: { prefs: Preferences; cards: Reado
         </>
       )}
       {mode === "Adaptive" && (
-        <div className="grid gap-3">
+        <SettingsList description="Follows the light or dark theme." title="Adaptive">
           {["Light", "Dark"].map((label) => (
-            <div key={label} className="grid grid-cols-[64px_minmax(0,1fr)] items-center">
-              {label}
+            <SettingsRow key={label} title={label}>
               <Choice
                 label={label}
+                className="w-52"
                 value={label === "Dark" ? r.dark : p.wall}
                 options={options}
                 onValueChange={(next) => label === "Dark" ? change({ dark: next }) : p.choose(next)}
               />
-            </div>
+            </SettingsRow>
           ))}
-        </div>
+        </SettingsList>
       )}
       {mode === "Schedule" && (
         <>
@@ -143,7 +137,7 @@ export function Rotation({ prefs: p, cards }: { prefs: Preferences; cards: Reado
             <Button
               size="lg"
               variant="secondary"
-              className="ml-auto pointer-coarse:h-11"
+              className="ms-auto pointer-coarse:h-11"
               onClick={() =>
                 change({
                   schedule: [...r.schedule.filter((slot) => slot.at !== time), { at: time, entry }].sort((a, b) =>
@@ -154,29 +148,34 @@ export function Rotation({ prefs: p, cards }: { prefs: Preferences; cards: Reado
               Set time
             </Button>
           </div>
-          {r.schedule.map((slot) => (
-            <div className="flex items-center gap-3 border-t border-hairline pt-3" key={slot.at}>
-              <ClockIcon />
-              {slot.at}
-              <span className="flex-1 truncate">
-                {choices.find((card) => card.id === slot.entry)?.name ?? "Unavailable"}
-              </span>
-              <Button
-                variant="ghost"
-                aria-label={"Remove " + slot.at}
-                onClick={() => change({ schedule: r.schedule.filter((item) => item.at !== slot.at) })}
-              >
-                <XIcon />
-              </Button>
-            </div>
-          ))}
-          <p className="text-xs text-fg-muted">
-            Repeats each day in {timeZoneName}. The last wallpaper stays up until the next change.
+          {r.schedule.length > 0 && (
+            <SettingsList>
+              {r.schedule.map((slot) => (
+                <SettingsRow
+                  key={slot.at}
+                  icon={<ClockIcon />}
+                  title={<span className="tabular-nums">{slot.at}</span>}
+                  hint={choices.find((card) => card.id === slot.entry)?.name ?? "Unavailable"}
+                >
+                  <IconButton
+                    aria-label={"Remove " + slot.at}
+                    onClick={() => change({ schedule: r.schedule.filter((item) => item.at !== slot.at) })}
+                  >
+                    <XIcon size={16} />
+                  </IconButton>
+                </SettingsRow>
+              ))}
+            </SettingsList>
+          )}
+          <p className="px-1 text-xs text-fg-muted">
+            Repeats each day in {timeZoneName}. Each wallpaper stays until the next time.
           </p>
         </>
       )}
-      {mode === "Daily" && <p>Rotate through wallpapers at midnight in {timeZoneName} each day.</p>}
-      <div className="flex flex-wrap items-center justify-end gap-3 border-t border-hairline pt-4">
+      {mode === "Daily" && (
+        <p className="px-1 text-fg-muted">A new wallpaper every day at midnight in {timeZoneName}.</p>
+      )}
+      <div className="flex flex-wrap items-center justify-end gap-2">
         {p.mode !== "Fixed" && (
           <Button
             variant="ghost"

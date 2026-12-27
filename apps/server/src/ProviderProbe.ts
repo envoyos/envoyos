@@ -9,6 +9,7 @@ import * as OutboundHttp from "@envoyos/integrations/OutboundHttp"
 import { ConfigurationRequest } from "@envoyos/protocol/HostProviders"
 import { Cause, Console, Effect, Option, Redacted, Schema, Stdio, Stream } from "effect"
 
+import { changeProviders } from "./config/ProviderBatch.ts"
 import { changeProvider } from "./config/ProviderChanges.ts"
 import { providerConfig, readOverlay } from "./config/ProviderOverlay.ts"
 
@@ -35,7 +36,8 @@ Effect.gen(function*() {
   const request = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(ConfigurationRequest), {
     onExcessProperty: "error"
   })(input)
-  yield* Console.log(JSON.stringify(yield* changeProvider(request)))
+  const output = request.edit.action === "batch" ? yield* changeProviders(request) : yield* changeProvider(request)
+  yield* Console.log(JSON.stringify(output))
 }).pipe(
   Effect.provide([NodeServices.layer, OutboundHttp.layer]),
   // Provider failures can quote submitted credentials, so only this probe's own refusal keeps its reason.

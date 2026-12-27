@@ -190,7 +190,11 @@ const initial = Effect.gen(function*() {
         ? " " + (state.review?.slug ?? "")
         : "")
     const receipt = { id, at, owner, action }
-    const progress = (message: string) => publish({ ...receipt, phase: "running", message })
+    let results = previous?.results
+    const progress = (message: string, tested = results) => {
+      results = tested
+      return publish({ ...receipt, phase: "running", message, ...(results && { results }) })
+    }
     const result = yield* Effect.gen(function*() {
       if (!previous && (now - at > 90000 || at > now + 5000)) {
         return yield* new ReviewChanged({ message: "Request expired. Review again." })
@@ -290,10 +294,10 @@ const initial = Effect.gen(function*() {
         return
       }
       if (request.action === "configuration") {
-        yield* runConfiguration(instrumented, request, progress, !!previous)
+        const summary = yield* runConfiguration(instrumented, request, progress, !!previous)
         state = { ...state, providers: yield* providers(host) }
         next = now + (state.providers?.runtime?.refreshSeconds ?? 60) * 1000
-        return
+        return summary
       }
       if (request.action === "resources") return yield* setResources(instrumented, request)
       if (request.action === "snapshot" || request.action === "restore" || request.action === "repairRestore") {
@@ -322,7 +326,7 @@ const initial = Effect.gen(function*() {
     }
     const message = failed ? result.failure.message : result.success ?? "Completed"
     yield* refresh.pipe(Effect.catch((error) => Effect.logWarning("Application inventory refresh failed.", error)))
-    yield* publish({ ...receipt, phase: failed ? "failed" : "complete", message })
+    yield* publish({ ...receipt, phase: failed ? "failed" : "complete", message, ...(results && { results }) })
     yield* fs.remove(inbox)
   })
   yield* publish()

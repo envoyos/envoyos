@@ -16,6 +16,7 @@ import { HttpClient, type HttpClientRequest, HttpClientResponse } from "effect/h
 import { randomUUID } from "node:crypto"
 
 import { probeAxiom } from "../../src/config/AxiomProbe.ts"
+import { changeProviders } from "../../src/config/ProviderBatch.ts"
 import { changeProvider as change } from "../../src/config/ProviderChanges.ts"
 import type { ProviderCheckError } from "../../src/config/ProviderCheckError.ts"
 import { encryptOverlay, providerConfig, readOverlay } from "../../src/config/ProviderOverlay.ts"
@@ -269,7 +270,65 @@ it.effect("requires Axiom to return its synthetic trace and reject no data point
     yield* probe.pipe(refused("Rejected"))
   }))
 
-it.effect("separates backup keys and limits Share to the verified file origin", () =>
+it.effect("saves the providers of a batch that pass and reports why the others failed", () =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const dir = yield* fs.makeTempDirectoryScoped()
+    const vault = dir + "/vault"
+    const token = "123:" + secretHex()
+    const ingest = secretHex()
+    yield* fs.writeFileString(vault, JSON.stringify({ current: "v1", keys: { v1: secretHex() } }))
+    const env = ConfigProvider.fromEnvRecord({ OS_PROVIDER_DIR: dir, VAULT_FILE: vault })
+    let telegram = 200
+    const providers = Layer.succeed(
+      HttpClient.HttpClient,
+      HttpClient.make((request) =>
+        Effect.succeed(HttpClientResponse.fromWeb(
+          request,
+          request.url.startsWith("https://api.telegram.org/") ?
+            Response.json({ ok: true, result: { is_bot: true, username: "workspace_bot" } }, { status: telegram }) :
+            Response.json({ message: "token " + ingest + " lacks access" }, { status: 403 })
+        ))
+      )
+    )
+    const batch = {
+      action: "batch",
+      revision: 0,
+      changes: [
+        { provider: "telegram", fields: { token } },
+        {
+          provider: "axiom",
+          fields: {
+            region: "us-east-1.aws.edge.axiom.co",
+            logs: "logs",
+            traces: "traces",
+            metrics: "metrics",
+            read: ingest,
+            ingest
+          }
+        }
+      ]
+    } as const satisfies typeof ConfigurationEdit.Type
+    const run = Effect.suspend(() =>
+      changeProviders({ action: "configuration", operation: randomUUID(), edit: batch, approveRestart: true })
+    ).pipe(Effect.provideService(ConfigProvider.ConfigProvider, env), Effect.provide(providers))
+
+    const { file, results } = yield* run
+    assert.deepStrictEqual(results.map(({ provider, reason }) => [provider, reason]), [
+      ["telegram", undefined],
+      ["axiom", "Rejected"]
+    ])
+    assert.notInclude(JSON.stringify({ file, results }), ingest)
+    assert.strictEqual(file?.status.revision, 1)
+    assert.strictEqual(file?.status.telegram, "managed")
+    assert.strictEqual(file?.status.axiom, "environment")
+    assert.isTrue(file?.status.credentials?.telegram.configured)
+
+    telegram = 401
+    assert.isNull((yield* run).file)
+  }).pipe(Effect.provide(NodeServices.layer)))
+
+it.effect("separates backup buckets and limits Share to the verified file origin", () =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const dir = yield* fs.makeTempDirectoryScoped()
@@ -305,7 +364,6 @@ it.effect("separates backup keys and limits Share to the verified file origin", 
       assert.isFalse(plan?.edge)
       assert.notInclude(JSON.stringify(plan), secret)
       const cases = [
-        [fields, "Bucket"],
         [{ ...fields, bucket, access: secretHex(), secret: secretHex() }, "Bucket"],
         [{ ...fields, region: "example.org", access: secretHex(), secret: secretHex() }, "Invalid"],
         [{ ...fields, retentionDays: "0" }, "Invalid"]

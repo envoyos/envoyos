@@ -10,7 +10,17 @@ const mode = Schema.Literals(["environment", "managed", "disabled"])
 const revision = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 const id = Uuid
 const provider = Schema.Literals(["r2", "backup", "telegram", "axiom"])
+const fields = Schema.Record(Schema.String, Schema.String.check(Schema.isMaxLength(4096)))
 const rpm = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1000000 }))
+
+/**
+ * The installation settings the host applies: `r2` is file storage in Cloudflare R2 or Amazon S3, and `backup` the
+ * off-site copy of the backups.
+ * @category contracts
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const InstallationProvider = provider
 
 /**
  * Per-process diagnostics and private cache preferences.
@@ -132,8 +142,61 @@ export const ProviderRequest = Schema.Struct({
   provider,
   mode: Schema.Literals(["test", "apply", "disable", "environment"]),
   revision,
-  fields: Schema.Record(Schema.String, Schema.String.check(Schema.isMaxLength(4096))),
+  fields,
   keep: Schema.optionalKey(Schema.Array(Schema.String))
+})
+
+/**
+ * One provider in a batch. `fields` and `keep` mean what they mean in `ProviderRequest` with the mode `apply`.
+ * @category contracts
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const ProviderChange = Schema.Struct({
+  provider,
+  fields,
+  keep: Schema.optionalKey(Schema.Array(Schema.String))
+})
+
+/**
+ * Applies up to four providers with one server restart. The host tests each provider on its own. A provider that
+ * fails keeps its current setting, and the others are saved. The receipt lists one `ProviderResult` per provider.
+ * @category contracts
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const ProviderBatch = Schema.Struct({
+  action: Schema.Literal("batch"),
+  revision,
+  changes: Schema.Array(ProviderChange).check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(4),
+    Schema.makeFilter((changes) => new Set(changes.map((change) => change.provider)).size === changes.length)
+  )
+})
+
+/**
+ * What a batch did with one provider. `message` is one sentence for the owner that says what failed and what to do
+ * next, and it never quotes a credential. `reason` is set for a failure:
+ *
+ * - `Invalid`: a field is missing or malformed.
+ * - `Bucket`: the bucket is already used for the other purpose, or a different bucket is in use.
+ * - `Conflict`: the deployment environment or stored files prevent the change.
+ * - `Unreachable`: the provider did not answer in time.
+ * - `Rejected`: the provider refused the credentials or the test operation.
+ * - `Route`: the public API address the bot needs does not answer over HTTPS.
+ * - `Restart`: the server did not come back with the new settings, so the previous ones were restored.
+ * @category contracts
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const ProviderResult = Schema.Struct({
+  provider,
+  status: Schema.Literals(["applied", "failed"]),
+  reason: Schema.optionalKey(
+    Schema.Literals(["Invalid", "Bucket", "Conflict", "Unreachable", "Rejected", "Route", "Restart"])
+  ),
+  message: Schema.String
 })
 
 /**
@@ -144,6 +207,7 @@ export const ProviderRequest = Schema.Struct({
  */
 export const ConfigurationEdit = Schema.Union([
   ProviderRequest,
+  ProviderBatch,
   Schema.Struct({ action: Schema.Literal("services"), revision, settings: ServiceSettings }),
   Schema.Struct({ action: Schema.Literal("runtime"), revision, settings: RuntimeSettings }),
   Schema.Struct({ action: Schema.Literal("reconcile"), revision }),
@@ -181,6 +245,19 @@ const publicFields = {
   backup: ["bucket", "retentionDays"],
   telegram: [],
   axiom: ["region", "metrics", "logs", "traces"]
+}
+
+/**
+ * Display names of the providers, used in plans and batch results.
+ * @category contracts
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const providerLabels = {
+  r2: "File storage",
+  backup: "Backup destination",
+  telegram: "Telegram",
+  axiom: "Axiom"
 }
 
 /**
@@ -273,6 +350,20 @@ export function configurationPlan(
       changes: changed.map((key) => runtimeLabels[key] + " from " + before[key] + " to " + edit.settings[key])
     }
   }
+  if (edit.action === "batch") {
+    const plans = edit.changes.map((change) =>
+      configurationPlan(current, { ...change, action: "provider", mode: "apply", revision: edit.revision })
+    )
+    const valid = plans.filter((plan) => plan !== undefined)
+    if (!valid.length || valid.length !== plans.length) return
+    return {
+      revision,
+      restart: true,
+      edge: valid.some((plan) => plan.edge),
+      provider: null,
+      changes: valid.flatMap((plan) => plan.changes)
+    }
+  }
   const { provider, mode, fields, keep = [] } = edit
   if (provider === "backup" && mode === "environment") return
   const secrets: ReadonlyArray<string> = providerSecrets[provider]
@@ -301,8 +392,7 @@ export function configurationPlan(
     edge: provider === "r2" && mode !== "test",
     provider,
     changes: [
-      { r2: "File storage", backup: "Backup destination", axiom: "Axiom", telegram: "Telegram" }[provider] + " (" +
-      description + ")",
+      providerLabels[provider] + " (" + description + ")",
       ...replace ? secrets.map((key) => (keep.includes(key) ? "Keep " : "Replace ") + key) : []
     ]
   }
@@ -322,4 +412,16 @@ export const ProviderFile = Schema.Struct({
   key: Schema.NonEmptyString,
   storageFingerprint: Schema.String.check(Schema.isPattern(/^(?:[a-f0-9]{64})?$/)),
   storageOrigin: StorageOrigin
+})
+
+/**
+ * What the server answers to a batch: one result per submitted provider, and the sealed settings to store. `file` is
+ * null when every provider failed.
+ * @category contracts
+ * @stability unstable
+ * @since 0.0.1
+ */
+export const BatchOutcome = Schema.Struct({
+  results: Schema.Array(ProviderResult),
+  file: Schema.NullOr(ProviderFile)
 })

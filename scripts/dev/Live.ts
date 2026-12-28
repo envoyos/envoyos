@@ -185,7 +185,7 @@ export function liveRoutes(apps: ReadonlyArray<LocalApp>) {
     routes.push(`${slug}.os.localhost {
   tls internal
   import security
-  header Cache-Control no-store
+  header ?Cache-Control no-store
   header Content-Security-Policy "frame-ancestors 'none'"
   @websocket header Sec-WebSocket-Protocol vite-hmr
   @vite path / /index.html /package.json /@* /src/* /node_modules/* /assets/* /__vite* /favicon* /*.svg

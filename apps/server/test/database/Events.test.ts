@@ -208,6 +208,25 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Application events", (it) => {
       }).pipe(Effect.provide(runtime))
     }))
 
+  it.effect("completes a file event of an installed app, which indexes its own records", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(Date.UTC(2100, 0, 3))
+      const { runtime } = yield* Postgres
+      yield* Effect.gen(function*() {
+        const db = yield* Database
+        yield* undelivered
+        const installed = randomUUID()
+        const id = yield* db.transaction((tx) =>
+          publish(tx, { app: installed, name: "storage.object.created", id: randomUUID() })
+        )
+
+        yield* dispatch(registered)
+
+        const search = (yield* deliveryHistory(id)).find((row) => row.subscriber === "search")
+        assert.strictEqual(search?.state, "completed")
+      }).pipe(Effect.provide(runtime))
+    }))
+
   it.effect("a defect in one claim retries only that claim", () =>
     Effect.gen(function*() {
       yield* TestClock.setTime(Date.UTC(2100, 0, 4))

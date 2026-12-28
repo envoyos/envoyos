@@ -18,7 +18,7 @@ import { providers } from "../workspace/Providers.ts"
 import { deliverToApps } from "./Subscriptions.ts"
 
 /**
- * The search projection could not run: no enabled provider can load the event's resource. The delivery retries.
+ * The search projection could not run: no provider can load the resource of a bundled app's event. The delivery retries.
  *
  * @stability unstable
  * @category errors
@@ -45,6 +45,9 @@ export function consumers(apps: ReadonlyArray<string>, live: Pick<LiveUpdates["S
   const project: Consumer = Effect.fnUntraced(
     function*(claim) {
       const { app, resource, resourceId: id } = claim.event
+      // An installed app indexes its own records, so its files and reports have no source here.
+      if (!apps.includes(app)) return "completed" as const
+
       const provider = (yield* sources).find((source) => source.app === app && source.kind === resource)
       if (!provider?.load) return yield* new ProjectionError({ reason: "UnavailableProvider" })
       const [current] = yield* provider.load(id)
@@ -63,8 +66,8 @@ export function consumers(apps: ReadonlyArray<string>, live: Pick<LiveUpdates["S
           return Effect.logWarning("Skipped an invalid search record", { app, kind: resource, id })
         }))
       }))
-    },
-    Effect.as("completed" as const)
+      return "completed" as const
+    }
   )
 
   const notify: Consumer = ({ event }) => {

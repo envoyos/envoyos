@@ -1,5 +1,14 @@
 # @envoyos/telemetry-browser
 
+## 0.1.0-beta.5
+
+### Patch Changes
+
+- Updated dependencies [d06d015]
+- Updated dependencies [d06d015]
+- Updated dependencies [d06d015]
+  - @envoyos/protocol@0.1.0-beta.5
+
 ## 0.1.0-beta.4
 
 ### Patch Changes

@@ -1,5 +1,24 @@
 # @envoyos/scripts
 
+## 0.1.0-beta.5
+
+### Patch Changes
+
+- Updated dependencies [d06d015]
+- Updated dependencies [d06d015]
+- Updated dependencies [d06d015]
+  - @envoyos/protocol@0.1.0-beta.5
+  - @envoyos/runtime@0.1.0-beta.5
+  - @envoyos/fixture-contract@0.1.0-beta.5
+  - @envoyos/host@0.1.0-beta.5
+  - @envoyos/applications@0.1.0-beta.5
+  - @envoyos/identity@0.1.0-beta.5
+  - @envoyos/integrations@0.1.0-beta.5
+  - @envoyos/storage@0.1.0-beta.5
+  - @envoyos/crypto@0.1.0-beta.5
+  - @envoyos/database@0.1.0-beta.5
+  - @envoyos/sdk@0.1.0-beta.5
+
 ## 0.1.0-beta.4
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @envoyos/runtime
 
+## 0.1.0-beta.5
+
+### Patch Changes
+
+- d06d015: Stay signed in. An owner session lasts 90 days from its last use, and a sign-in counts as recent for 15 minutes. Fewer changes ask for a recent one. When one does, confirm with your passkey or password in a small dialog and the change goes through by itself.
+- @envoyos/sdk@0.1.0-beta.5
+
 ## 0.1.0-beta.4
 
 ### Patch Changes

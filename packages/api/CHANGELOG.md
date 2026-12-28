@@ -1,5 +1,24 @@
 # @envoyos/api
 
+## 0.1.0-beta.5
+
+### Minor Changes
+
+- d06d015: MCP clients can ask about EnvoyOS itself: your apps, runs, logs, metrics, storage and backups, read-only. The approval page says what a client may read and change, and a client gets the result of a call you approve without asking again. Connect a client once more to give it the new tools. A call with wrong input now says so instead of "Operation unavailable".
+- d06d015: Set everything up once. After the owner account, setup offers file storage, backups, AI, Telegram, Axiom and your first apps on one page each. Every step can wait, and the same forms are in Settings, Services. A key is checked with its provider before it is saved.
+- d06d015: Stay signed in. An owner session lasts 90 days from its last use, and a sign-in counts as recent for 15 minutes. Fewer changes ask for a recent one. When one does, confirm with your passkey or password in a small dialog and the change goes through by itself.
+
+### Patch Changes
+
+- a4beb65: A model you add now works for installed apps at once. Before, it refused their requests until you allowed confidential data by hand. The Smart and Fast models you pick under Another model now reach your apps too.
+- 6fe3025: Files an installed app stores no longer show up as failed deliveries in Monitoring.
+- 7d5a2b1: Installed apps can use every AI provider again. Core refused tools whose schema holds a pattern, and Anthropic and OpenAI refused the schemas of structured answers.
+- Updated dependencies [d06d015]
+- Updated dependencies [d06d015]
+- Updated dependencies [d06d015]
+  - @envoyos/protocol@0.1.0-beta.5
+  - @envoyos/sdk@0.1.0-beta.5
+
 ## 0.1.0-beta.4
 
 ### Patch Changes

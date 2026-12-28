@@ -1,5 +1,15 @@
 # @envoyos/storage
 
+## 0.1.0-beta.5
+
+### Patch Changes
+
+- @envoyos/identity@0.1.0-beta.5
+  - @envoyos/crypto@0.1.0-beta.5
+  - @envoyos/database@0.1.0-beta.5
+  - @envoyos/limits@0.1.0-beta.5
+  - @envoyos/sdk@0.1.0-beta.5
+
 ## 0.1.0-beta.4
 
 ### Patch Changes

@@ -1,5 +1,40 @@
 # @envoyos/server
 
+## 0.1.0-beta.5
+
+### Patch Changes
+
+- Updated dependencies [a4beb65]
+- Updated dependencies [6fe3025]
+- Updated dependencies [d06d015]
+- Updated dependencies [7d5a2b1]
+- Updated dependencies [d06d015]
+- Updated dependencies [d06d015]
+  - @envoyos/api@0.1.0-beta.5
+  - @envoyos/protocol@0.1.0-beta.5
+  - @envoyos/fixture-contract@0.1.0-beta.5
+  - @envoyos/agents@0.1.0-beta.5
+  - @envoyos/ai@0.1.0-beta.5
+  - @envoyos/applications@0.1.0-beta.5
+  - @envoyos/events@0.1.0-beta.5
+  - @envoyos/identity@0.1.0-beta.5
+  - @envoyos/integrations@0.1.0-beta.5
+  - @envoyos/mcp@0.1.0-beta.5
+  - @envoyos/notifications@0.1.0-beta.5
+  - @envoyos/operations@0.1.0-beta.5
+  - @envoyos/search@0.1.0-beta.5
+  - @envoyos/settings@0.1.0-beta.5
+  - @envoyos/sharing@0.1.0-beta.5
+  - @envoyos/telemetry@0.1.0-beta.5
+  - @envoyos/workflows@0.1.0-beta.5
+  - @envoyos/recovery@0.1.0-beta.5
+  - @envoyos/storage@0.1.0-beta.5
+  - @envoyos/cache@0.1.0-beta.5
+  - @envoyos/crypto@0.1.0-beta.5
+  - @envoyos/database@0.1.0-beta.5
+  - @envoyos/limits@0.1.0-beta.5
+  - @envoyos/sdk@0.1.0-beta.5
+
 ## 0.1.0-beta.4
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @envoyos/ui
 
+## 0.1.0-beta.5
+
+### Minor Changes
+
+- d06d015: A simpler Console. Daily pages come first and server pages fold under Advanced. Every page uses the same tables, forms, icons and settings rows, with less text and short names. The UI kit adds `SettingsList`, `SettingsRow`, `InfoTip` and `Disclosure`.
+
 ## 0.1.0-beta.4
 
 No changes in this release.

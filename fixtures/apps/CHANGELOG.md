@@ -1,5 +1,16 @@
 # @envoyos/fixtures
 
+## 0.1.0-beta.5
+
+### Patch Changes
+
+- @envoyos/fixture-contract@0.1.0-beta.5
+  - @envoyos/client@0.1.0-beta.5
+  - @envoyos/react-host@0.1.0-beta.5
+  - @envoyos/telemetry-browser@0.1.0-beta.5
+  - @envoyos/react@0.1.0-beta.5
+  - @envoyos/sdk@0.1.0-beta.5
+
 ## 0.1.0-beta.4
 
 ### Patch Changes

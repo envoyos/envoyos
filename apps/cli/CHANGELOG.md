@@ -1,5 +1,27 @@
 # @envoyos/cli
 
+## 0.1.0-beta.5
+
+### Minor Changes
+
+- d06d015: A simpler Console. Daily pages come first and server pages fold under Advanced. Every page uses the same tables, forms, icons and settings rows, with less text and short names. The UI kit adds `SettingsList`, `SettingsRow`, `InfoTip` and `Disclosure`.
+- d06d015: Set everything up once. After the owner account, setup offers file storage, backups, AI, Telegram, Axiom and your first apps on one page each. Every step can wait, and the same forms are in Settings, Services. A key is checked with its provider before it is saved.
+
+### Patch Changes
+
+- Updated dependencies [a4beb65]
+- Updated dependencies [6fe3025]
+- Updated dependencies [d06d015]
+- Updated dependencies [7d5a2b1]
+- Updated dependencies [d06d015]
+- Updated dependencies [d06d015]
+  - @envoyos/api@0.1.0-beta.5
+  - @envoyos/protocol@0.1.0-beta.5
+  - @envoyos/worker@0.1.0-beta.5
+  - @envoyos/host@0.1.0-beta.5
+  - @envoyos/applications@0.1.0-beta.5
+  - @envoyos/sdk@0.1.0-beta.5
+
 ## 0.1.0-beta.4
 
 ### Minor Changes

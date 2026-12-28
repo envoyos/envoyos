@@ -1,5 +1,17 @@
 # @envoyos/worker
 
+## 0.1.0-beta.5
+
+### Patch Changes
+
+- Updated dependencies [a4beb65]
+- Updated dependencies [6fe3025]
+- Updated dependencies [d06d015]
+- Updated dependencies [7d5a2b1]
+- Updated dependencies [d06d015]
+- Updated dependencies [d06d015]
+  - @envoyos/api@0.1.0-beta.5
+
 ## 0.1.0-beta.4
 
 ### Patch Changes

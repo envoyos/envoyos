@@ -5,6 +5,7 @@ import { assert, it } from "@effect/vitest"
 import { Profile } from "@envoyos/protocol/ai/Profiles"
 import { Redacted, Schema } from "effect"
 
+import { profileValues } from "../../src/features/intelligence/model/modelDefaults.ts"
 import { modelProfileForm } from "../../src/features/intelligence/model/modelProfileForm.ts"
 import { modelTestForm } from "../../src/features/intelligence/model/modelTestForm.ts"
 import { addProviderForm } from "../../src/features/intelligence/model/providerForm.ts"
@@ -56,6 +57,19 @@ it("a model test rejects an empty prompt and caps a paid test at the entered cei
     Schema.decodeSync(form)({ prompt: "Again", amount: "0.50" }).cases[0]?.input.key,
     "retry-key"
   )
+})
+
+it("a new model accepts what installed apps send, and never private data", () => {
+  const { privacy } = profileValues({
+    name: "smart",
+    model: "claude-sonnet-5-5",
+    provider: "anthropic",
+    entry: undefined,
+    current: undefined
+  })
+  assert.includeMembers([...privacy], ["internal", "confidential"])
+  assert.notInclude(privacy, "private")
+  assert.notInclude(privacy, "restricted")
 })
 
 it("a profile moved to another model drops the old rate, route and vector size", () => {

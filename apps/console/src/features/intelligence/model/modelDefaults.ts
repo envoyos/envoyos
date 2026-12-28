@@ -13,6 +13,9 @@ type Values = typeof ModelProfileValues.Encoded
 // Ollama lists models without saying what they do. These names are the common ones that only return vectors.
 const embeds = /embed|minilm|\bbge\b/i
 
+// Apps send their work as `confidential`, so a model without it refuses them. Private data stays the owner's choice.
+const receives: Values["privacy"] = ["public", "internal", "confidential"]
+
 /**
  * The settings that follow the model: its catalog entry, or the saved profile while its model stays the same.
  * @stability unstable
@@ -71,7 +74,7 @@ export function profileValues(
     name,
     model,
     concurrency: String(current?.concurrency ?? 2),
-    privacy: current?.privacy ?? ["internal"],
+    privacy: current?.privacy ?? receives,
     enabled: current?.enabled ?? true,
     dimension: current?.dimension === undefined ? "" : String(current.dimension),
     ...modelDefaults(model, entry, same ? current : undefined)

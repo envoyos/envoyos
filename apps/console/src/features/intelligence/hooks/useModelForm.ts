@@ -101,13 +101,20 @@ export function useModelForm({ current, fixed, done }: ModelSubject & { readonly
       current
     }),
     validators: { onChange: Schema.toStandardSchemaV1(schema) },
-    onSubmit: ({ value }) =>
-      save.submit({ profile: Schema.decodeSync(schema)(value), previous: current }).then((exit) => {
+    onSubmit: ({ value }) => {
+      const profile = Schema.decodeSync(schema)(value)
+
+      return save.submit({
+        // The name alone doesn't make a profile the default that apps get.
+        profile: fixed ? { ...profile, default: fixed } : profile,
+        previous: current
+      }).then((exit) => {
         if (Exit.isFailure(exit)) return
 
         notify(modelTitle(value.name) + " model saved")
         done()
       })
+    }
   })
 
   function choose(next: string) {

@@ -7,6 +7,7 @@
 import type * as Generation from "@envoyos/protocol/ai/Generation"
 import { Effect } from "effect"
 
+import { wire } from "../../generation/Structured.ts"
 import type { Profile } from "../../Models.ts"
 
 /**
@@ -43,7 +44,7 @@ export function build(profile: Profile, input: typeof Generation.GenerationReque
       max_tokens: input.maxTokens ?? profile.maxTokens,
       ...(input.system ? { system: input.system } : {}),
       messages: [{ role: "user", content }],
-      ...schema && { output_config: { format: { type: "json_schema", schema } } },
+      ...schema && { output_config: { format: { type: "json_schema", schema: wire("anthropic", schema) } } },
       ...input.tools?.length && {
         tools: input.tools.map(({ name, description, input: input_schema }) => ({
           name,

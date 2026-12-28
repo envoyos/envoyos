@@ -6,6 +6,7 @@
  */
 import { Effect } from "effect"
 
+import { wire } from "../../generation/Structured.ts"
 import type { GatewayRequest, Profile } from "../../Models.ts"
 
 /**
@@ -77,7 +78,12 @@ export function build(profile: Profile, input: GatewayRequest, stream: boolean) 
       ...(profile.provider === "openai" ? { max_completion_tokens: tokens } : { max_tokens: tokens }),
       ...stream && { stream_options: { include_usage: true } },
       ...schema &&
-        { response_format: { type: "json_schema", json_schema: { name: "response", strict: true, schema } } },
+        {
+          response_format: {
+            type: "json_schema",
+            json_schema: { name: "response", strict: true, schema: wire("openai", schema) }
+          }
+        },
       ...input.tools?.length && {
         tools: input.tools.map(({ name, description, input: parameters }) => ({
           type: "function",

@@ -8,7 +8,7 @@ import type { Counts } from "@envoyos/ai/budgets/Price"
 import { validators } from "@envoyos/ai/generation/Structured"
 import type { GatewayRequest, Profile } from "@envoyos/ai/Models"
 import { discover, dispatch, prepare } from "@envoyos/ai/providers/Transport"
-import { ConfigProvider, Effect, Layer, Redacted, Ref, Schema } from "effect"
+import { ConfigProvider, Effect, Layer, Predicate, Redacted, Ref, Schema } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
@@ -46,6 +46,25 @@ const missing = (path: string) => {
   }
 }
 
+// Anthropic and OpenAI refuse structured output when an object is open or leaves a property out of `required`.
+const strict = (schema: unknown): boolean => {
+  if (Array.isArray(schema)) return schema.every(strict)
+  if (!Predicate.isObject(schema)) return true
+  if (
+    "properties" in schema && Predicate.isObject(schema.properties) &&
+    (!("additionalProperties" in schema) || schema.additionalProperties !== false ||
+      !("required" in schema) || !Array.isArray(schema.required) ||
+      schema.required.length !== Object.keys(schema.properties).length)
+  ) return false
+
+  return Object.values(schema).every(strict)
+}
+
+const structured = (text: string) =>
+  strict(JSON.parse(text))
+    ? "{\"title\":\"Dates\",\"note\":null,\"parts\":[{\"text\":\"One\",\"why\":null}]}"
+    : undefined
+
 const receiver = HttpRouter.serve(
   HttpRouter.add(
     "*",
@@ -70,11 +89,14 @@ const receiver = HttpRouter.serve(
       if (text.includes("\"model\":\"missing\"")) return missing(path)
 
       if (path === "/api.anthropic.com/v1/messages" && request.headers["x-api-key"] === token) {
+        const answer = text.includes("\"output_config\"") ? structured(text) : "ok"
+        if (!answer) return reply({ error: { message: "additionalProperties must be false" } }, { status: 400 })
+
         const body: unknown = JSON.parse(text)
         const truncated = Schema.is(Schema.Struct({ max_tokens: Schema.Literal(1) }))(body)
 
         return reply({
-          content: [{ type: "text", text: "ok" }],
+          content: [{ type: "text", text: answer }],
           stop_reason: truncated ? "max_tokens" : "end_turn",
           usage: { input_tokens: 5, output_tokens: 2 }
         })
@@ -133,7 +155,10 @@ const receiver = HttpRouter.serve(
           })
         }
 
-        return reply({ choices: [{ message: { content: "ok" } }], usage: { prompt_tokens: 5, completion_tokens: 2 } })
+        const content = text.includes("\"response_format\"") ? structured(text) : "ok"
+        if (!content) return reply({ error: { message: "Invalid schema for response_format" } }, { status: 400 })
+
+        return reply({ choices: [{ message: { content } }], usage: { prompt_tokens: 5, completion_tokens: 2 } })
       }
 
       return HttpServerResponse.empty({ status: 404 })
@@ -271,16 +296,50 @@ layer(receiver)("Model adapters", (it) => {
       assert.strictEqual(embedding.counts?.input, 2)
     }).pipe(Effect.provide(FetchHttpClient.layer)))
 
+  it.effect("sends a schema both strict providers accept and answers in the shape the app asked for", () =>
+    Effect.gen(function*() {
+      const text = { type: "string", pattern: "^\\S[\\s\\S]*$", maxLength: 80 }
+      const schema = {
+        type: "object",
+        additionalProperties: true,
+        required: ["title", "parts"],
+        properties: {
+          title: text,
+          note: text,
+          parts: {
+            type: "array",
+            maxItems: 3,
+            items: {
+              type: "object",
+              additionalProperties: true,
+              required: ["text"],
+              properties: { text, why: text }
+            }
+          }
+        }
+      }
+
+      for (const provider of ["anthropic", "openai"] as const) {
+        const { payload } = yield* run(provider, { mode: "structured", schema })
+        assert.deepEqual(payload.object, { title: "Dates", parts: [{ text: "One" }] })
+      }
+    }).pipe(Effect.provide(FetchHttpClient.layer)))
+
   it.effect("checks reassembled tool arguments before releasing proposals", () =>
     Effect.gen(function*() {
       const call = (type: string) => run("openai", {
         tools: [{
           name: "suggest",
           description: "Propose a number",
-          input: { type: "object", properties: { id: { type } }, required: ["id"] }
+          input: {
+            type: "object",
+            properties: { id: { type }, note: { type: "string", pattern: "^\\S+$" } },
+            required: ["id"]
+          }
         }]
       })
 
+      // An app's pattern reaches the provider; Core itself never runs one.
       assert.deepEqual((yield* call("integer")).payload.tools[0]?.input, { id: 2 })
       assert.strictEqual((yield* Effect.flip(call("string"))).reason, "Malformed")
     }).pipe(Effect.provide(FetchHttpClient.layer)))

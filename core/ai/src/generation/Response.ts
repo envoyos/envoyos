@@ -205,11 +205,12 @@ export function collector(
     if (!embedding && (input.mode === "image" ? !image : !text && !tools.length)) return yield* reject("Malformed")
 
     const object = checks.schema ?
-      yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json))(text)
-        .pipe(Effect.mapError(() => reject("Malformed"))) :
+      yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json))(text).pipe(
+        Effect.map(checks.schema),
+        Effect.flatMap(Effect.fromOption),
+        Effect.mapError(() => reject("Malformed"))
+      ) :
       undefined
-
-    if (checks.schema && !checks.schema(object)) return yield* reject("Malformed")
 
     return {
       payload: {

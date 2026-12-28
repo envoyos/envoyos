@@ -188,7 +188,7 @@ export function liveRoutes(apps: ReadonlyArray<LocalApp>) {
   header Cache-Control no-store
   header Content-Security-Policy "frame-ancestors 'none'"
   @websocket header Sec-WebSocket-Protocol vite-hmr
-  @vite path / /index.html /@* /src/* /node_modules/* /assets/* /__vite* /favicon* /*.svg
+  @vite path / /index.html /package.json /@* /src/* /node_modules/* /assets/* /__vite* /favicon* /*.svg
   @navigation {
     method GET HEAD
     header Accept *text/html*

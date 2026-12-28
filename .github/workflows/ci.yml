@@ -186,8 +186,10 @@ jobs:
         env:
           HTTPS_PORT: "22443"
           SHARD: ${{ matrix.shard }}
-          # The identity journeys sign in more than 30 times within a minute, all from one address.
+          # The identity journeys sign in more than 30 times and write more than 120 times within a minute, all from one
+          # address.
           RATE_LIMIT_SECURITY_RPM: "300"
+          RATE_LIMIT_WRITE_RPM: "600"
         run: |
           node apps/e2e/fixtures/ModelReceiver.mjs &
           model=$!

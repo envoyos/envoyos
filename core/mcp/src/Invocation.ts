@@ -79,6 +79,10 @@ const actionable = (error: unknown): { readonly tag: string; readonly text: stri
       }
     case "SchemaError":
       return { tag: "Invalid", text: "Invalid input." }
+    case "JobError":
+      return reason === "Invalid"
+        ? { tag: "Invalid", text: "Invalid input. Check the fields against the tool's input schema." }
+        : undefined
     case "TimeoutError":
       return { tag: "TimedOut", text: "The tool run timed out." }
     case "PayloadTooLarge":

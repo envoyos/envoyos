@@ -574,6 +574,20 @@ layer(Postgres.layer, { timeout: "90 seconds" })("MCP installed tools", (it) => 
         assertRefused(yield* client.call("system.logs", {}))
       })))
 
+  it.effect("says that the input is wrong when a granted tool can't read it", () =>
+    withLookupTool("read", ({ connect, name }) =>
+      Effect.gen(function*() {
+        const client = yield* connect()
+
+        const result = yield* client.call(name, {})
+
+        assert.isTrue(result.isError)
+        assert.deepStrictEqual(result.content, [{
+          type: "text",
+          text: "Invalid input. Check the fields against the tool's input schema."
+        }])
+      })))
+
   it.effect("returns the reason a tool's job failed with as a tool error", () =>
     withLookupTool("read", ({ connect, name, worker }) =>
       Effect.gen(function*() {

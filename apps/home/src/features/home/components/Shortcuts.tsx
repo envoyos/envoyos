@@ -178,7 +178,7 @@ export function Shortcuts(
               >
                 <ContextMenuTrigger
                   className={(Math.floor(index / 16) !== current ? "max-md:hidden " : "") +
-                    "pointer-events-auto mx-auto grid w-full max-w-[92px] justify-items-center gap-1 rounded-xl px-1 py-1.5 text-white hover:bg-white/10 data-open:bg-white/20 aria-selected:bg-white/25 max-md:col-auto! max-md:row-auto!"}
+                    "group/shortcut pointer-events-auto mx-auto grid w-fit max-w-[92px] justify-items-center gap-0.5 rounded-xl p-0.5 text-white max-md:col-auto! max-md:row-auto!"}
                   role="option"
                   aria-selected={selected}
                   tabIndex={app.id === roving ? 0 : -1}
@@ -262,10 +262,11 @@ export function Shortcuts(
                 >
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none block max-w-full drop-shadow-md"
-                    style={{ width: size, height: size }}
+                    className="pointer-events-none rounded-xl p-1 group-hover/shortcut:bg-white/10 group-aria-selected/shortcut:bg-white/25 group-data-open/shortcut:bg-white/20"
                   >
-                    <AppArtwork id={tileOf(app)} name={app.name} src={app.src} />
+                    <span className="block drop-shadow-md" style={{ width: size, height: size }}>
+                      <AppArtwork id={tileOf(app)} name={app.name} src={app.src} />
+                    </span>
                   </span>
                   <span
                     className="max-w-full truncate rounded px-1.5 py-0.5 text-xs font-semibold [text-shadow:0_1px_3px_#000,0_0_8px_#0009] data-[selected=true]:bg-accent-solid"

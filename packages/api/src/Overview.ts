@@ -13,6 +13,7 @@ import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
 import { SystemBootstrap } from "./Bootstrap.ts"
 import { operationErrors } from "./Contract.ts"
+import { HomeSummary } from "./Dashboard.ts"
 import { Installed } from "./Installations.ts"
 import { MemberSession, OwnerSession } from "./Security.ts"
 
@@ -32,13 +33,18 @@ export class ConsoleShell extends Schema.Opaque<ConsoleShell>()(Schema.Struct({
 })) {}
 
 /**
- * Startup state for Home and Console, with the Console shell's first reads on the Console surface.
+ * Startup state for Home and Console, with the first reads of the surface: the Console shell's, or the desktop's on
+ * the owner's Home.
  * @stability unstable
  * @category schemas
  * @since 0.0.1
  */
 export class DashboardBootstrap extends Schema.Opaque<DashboardBootstrap>()(
-  Schema.Struct({ ...SystemBootstrap.fields, shell: Schema.optionalKey(ConsoleShell) })
+  Schema.Struct({
+    ...SystemBootstrap.fields,
+    desktop: Schema.optionalKey(HomeSummary),
+    shell: Schema.optionalKey(ConsoleShell)
+  })
 ) {}
 
 /**

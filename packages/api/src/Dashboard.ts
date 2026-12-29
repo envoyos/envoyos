@@ -48,6 +48,24 @@ const link = Schema.Struct({
   origin: Schema.optionalKey(text)
 })
 const item = Schema.Struct({ id: text, app: text, title: text, updated: Schema.Int, status: text })
+
+/**
+ * What Home's desktop shows: the apps the owner can open, the newest 12 inbox items, runs and pending approvals, and
+ * the owner's machines.
+ * @stability unstable
+ * @category schemas
+ * @since 0.0.1
+ */
+export const HomeSummary = Schema.Struct({
+  apps: Schema.Array(link),
+  inbox: Schema.Array(item),
+  runs: Schema.Array(item),
+  approvals: Schema.Array(item),
+  machines: Schema.Array(
+    Schema.Struct({ id: text, name: text, heartbeat: Schema.NullOr(Schema.Int), draining: Schema.Boolean })
+  )
+})
+
 const accessCursor = { before: Schema.optionalKey(Uuid) }
 
 /**
@@ -124,15 +142,7 @@ export const dashboard = HttpApiGroup.make("dashboard").add(
   }).annotate(HomeOrigin, true).annotate(OpenApi.Summary, "Render a Home widget snapshot"),
   HttpApiEndpoint.get("home", "/system/home", {
     error: operationErrors,
-    success: Schema.Struct({
-      apps: Schema.Array(link),
-      inbox: Schema.Array(item),
-      runs: Schema.Array(item),
-      approvals: Schema.Array(item),
-      machines: Schema.Array(
-        Schema.Struct({ id: text, name: text, heartbeat: Schema.NullOr(Schema.Int), draining: Schema.Boolean })
-      )
-    })
+    success: HomeSummary
   }).annotate(HomeOrigin, true).annotate(OpenApi.Summary, "Read the owner's Home summary"),
   HttpApiEndpoint.get("runOrigin", "/system/runs/:id/origin", {
     params: { id: RunId },

@@ -9,7 +9,7 @@ import { type Run, runs } from "@envoyos/workflows/Schema"
 import { Effect, Schema } from "effect"
 import { randomUUID } from "node:crypto"
 
-import { homeApps } from "../../src/modules/system/Dashboard.ts"
+import { homeApps } from "../../src/modules/system/HomeSummary.ts"
 import { deployment, desktop, publisher } from "../fixtures/Deployment.ts"
 import { inRuntime, Postgres } from "../setup/Postgres.ts"
 

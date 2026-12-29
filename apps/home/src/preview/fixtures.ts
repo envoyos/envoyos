@@ -89,7 +89,7 @@ export const bootstrapFor = (world: World, session: Exclude<Session, "signedOut"
     display: { revision: 0, values: {} },
     format: { hourCycle: "h23" },
     origin: previewOrigin,
-    ...!guest && world.setup.state.open && { setup: true as const },
+    ...!guest && (world.setup.state.open ? { setup: true as const } : { desktop: home(world) }),
     ...guest && {
       guestApps: world.desktop.apps
         .filter((app) => guest.apps.includes(app.id) && app.state !== "failed")

@@ -1,6 +1,7 @@
 import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer } from "@effect/vitest"
 import { requests } from "@envoyos/ai/Schema"
+import type { HomeSummary } from "@envoyos/api/Dashboard"
 import { sha256Base64Url } from "@envoyos/crypto/Digest"
 import { Database } from "@envoyos/database/Database"
 import { guests, invitations } from "@envoyos/identity/access/Schema"
@@ -26,7 +27,7 @@ import { Postgres } from "../setup/Postgres.ts"
 const day = 86_400_000
 
 layer(Postgres.layer, { timeout: "90 seconds" })("Console launch reads", (it) => {
-  it.effect("answers the shell's reads in the Console bootstrap and the overview's in two", () =>
+  it.effect("answers each surface's first reads in its bootstrap and the overview's in two", () =>
     Effect.gen(function*() {
       const { runtime } = yield* Postgres
       const config = yield* serverConfig.pipe(
@@ -111,10 +112,16 @@ layer(Postgres.layer, { timeout: "90 seconds" })("Console launch reads", (it) =>
           applications: config.apps.map((app) => JSON.parse(JSON.stringify(app))),
           installations: []
         })
-        assert.notProperty(yield* read("/system/bootstrap/home"), "shell")
+
+        const home = yield* read("/system/bootstrap/home")
+
+        assert.notProperty(home, "shell")
+        const { apps: shown, inbox: messages } = home.desktop as typeof HomeSummary.Type
+        assert.deepStrictEqual(shown.map(({ id }) => id), apps)
+        assert.deepStrictEqual(messages.map(({ status }) => status).sort(), ["Read", "Unread"])
 
         // Home opens on the first-run setup until the owner leaves it.
-        assert.notProperty(yield* read("/system/bootstrap/home"), "setup")
+        assert.notProperty(home, "setup")
         yield* db.insert(revisions).values({ owner: actor, key: "setup", revision: 1 })
         yield* db.insert(overrides).values({
           owner: actor,

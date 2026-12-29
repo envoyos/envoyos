@@ -121,11 +121,11 @@ test("owner enrollment publishes the workspace name and logo", async ({ browser 
   await page.getByRole("button", { name: "Next", exact: true }).click()
   await expect(page.locator("#codes")).not.toBeEmpty()
   const profile = await page.request.get(origins.console + "/public/owner.json")
-  expect(await profile.json()).toEqual({
-    name: "Studio",
-    image: origins.home + "/public/owner.png",
-    setup: "complete"
-  })
+  const { image, ...workspace } = await profile.json()
+  expect(workspace).toEqual({ name: "Studio", setup: "complete" })
+  // The picture's address carries its version, so a browser keeps it for good.
+  expect(image).toMatch(/\/public\/owner\.png\?v=[a-f0-9]{12}$/)
+  expect((await page.request.get(image)).headers()["cache-control"]).toBe("public, max-age=31536000")
   const portrait = await page.request.get(origins.console + "/public/owner.png")
   expect(portrait.headers()["content-type"]).toContain("image/png")
   expect((await portrait.body()).readUInt32BE(16)).toBe(256)
@@ -276,7 +276,7 @@ test("Console shows the workspace profile and refuses equal quiet hours", async 
   await expect(operator.locator("[data-record]").first()).toBeVisible()
   await expect(operator).toHaveTitle("Apps")
   await expect(operator.locator("meta[property=\"og:site_name\"]")).toHaveAttribute("content", "Studio")
-  await expect(operator.locator("link[rel=\"icon\"]")).toHaveAttribute("href", origins.home + "/public/owner.png")
+  await expect(operator.locator("link[rel=\"icon\"]")).toHaveAttribute("href", /\/public\/owner\.png\?v=/)
   await operator.getByRole("link", { name: "Settings", exact: true }).click()
   await operator.getByRole("navigation", { name: "Settings", exact: true })
     .getByRole("link", { name: "Notifications", exact: true }).click()

@@ -9,7 +9,7 @@ import { outside } from "@envoyos/database/Isolation"
 import { owner } from "@envoyos/identity/passkeys/Schema"
 import { Invalid } from "@envoyos/sdk/Errors"
 import type { OwnerId } from "@envoyos/sdk/Identifiers"
-import { eq, isNotNull, isNull } from "drizzle-orm"
+import { eq, isNull, sql } from "drizzle-orm"
 import { Clock, Effect, Layer, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 
@@ -17,6 +17,9 @@ import type { ServerConfig } from "../../config/ServerConfig.ts"
 import { publicAsset } from "../processing/Delivery.ts"
 import * as Images from "../processing/Images.ts"
 import { publicPng } from "./BrandAssets.ts"
+
+// Seconds a browser may keep a picture requested by its version.
+const year = 31536000
 
 const portrait = Schema.String.check(Schema.isMaxLength(48000), Schema.isPattern(/^\/9j\/[A-Za-z0-9+/]*={0,2}$/))
 
@@ -78,12 +81,18 @@ export function publicProfile(config: ServerConfig) {
 
     const db = yield* Database
 
-    if (request.url.split("?")[0] === "/public/owner.png") {
+    const url = new URL(request.url, home)
+
+    if (url.pathname === "/public/owner.png") {
       const [row] = yield* db.select({ avatar: owner.avatar }).from(owner).where(isNull(owner.bootstrap))
 
       if (!row?.avatar) return HttpServerResponse.redirect("/assets/icon-512.png")
       const png = Buffer.from(row.avatar, "base64")
-      return publicPng({ png, etag: "\"" + sha256Hex(png) + "\"" }, request.headers["if-none-match"], 300)
+      return publicPng(
+        { png, etag: "\"" + sha256Hex(png) + "\"" },
+        request.headers["if-none-match"],
+        url.searchParams.has("v") ? year : 300
+      )
     }
 
     const [row] = yield* db.select({
@@ -91,7 +100,7 @@ export function publicProfile(config: ServerConfig) {
       mode: owner.setupMode,
       expiresAt: owner.expiresAt,
       workspaceName: owner.workspaceName,
-      photo: isNotNull(owner.avatar)
+      photo: sql<string | null>`md5(${owner.avatar})`
     }).from(owner)
 
     const headers = { "cache-control": "no-store" }
@@ -111,7 +120,8 @@ export function publicProfile(config: ServerConfig) {
       )
     }
 
-    const image = row.photo ? yield* publicAsset(home + "/public/owner.png") : null
+    // The picture's address changes with the picture, so browsers keep it instead of asking again on every visit.
+    const image = row.photo ? (yield* publicAsset(home + "/public/owner.png")) + "?v=" + row.photo.slice(0, 12) : null
 
     return HttpServerResponse.jsonUnsafe({ name: row.workspaceName, image, setup: "complete" }, { headers })
   })

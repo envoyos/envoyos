@@ -93,7 +93,12 @@ export const web = (
       "accept-ranges": "bytes",
       "x-asset-release": release,
       "x-content-type-options": "nosniff",
-      "cache-control": file.immutable ? "public, max-age=31536000, immutable" : "no-cache",
+      // Home draws the icon on every visit. An old one shows for a moment while the browser fetches a changed one.
+      "cache-control": file.immutable
+        ? "public, max-age=31536000, immutable"
+        : path === icon
+        ? "public, max-age=86400, stale-while-revalidate=2592000"
+        : "no-cache",
       ...navigation ?
         { "x-robots-tag": "noindex, nofollow", "content-security-policy": "frame-ancestors 'none'; base-uri 'none'" } :
         path === icon

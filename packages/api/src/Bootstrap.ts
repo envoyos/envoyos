@@ -36,9 +36,11 @@ export const SystemBootstrap = Schema.Struct({
   }))),
   // Present while the owner is in the first-run setup, so Home opens it instead of the desktop.
   setup: Schema.optionalKey(Schema.Literal(true)),
-  // The Console shell's first reads. The signed-in Console decodes them with `ConsoleShell` from `Dashboard.ts`,
+  // The Console shell's first reads. The signed-in Console decodes them with `ConsoleShell` from `Overview.ts`,
   // which keeps the application and installation schemas out of this first download.
-  shell: Schema.optionalKey(Schema.Unknown)
+  shell: Schema.optionalKey(Schema.Unknown),
+  // The owner's Home summary, so the desktop opens with its apps and icons. Home decodes it with `HomeSummary`.
+  desktop: Schema.optionalKey(Schema.Unknown)
 })
 
 /**

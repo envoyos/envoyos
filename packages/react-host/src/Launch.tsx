@@ -32,7 +32,8 @@ export function useLaunch() {
 
 /**
  * Retain reads only across transport outages. A policy or session failure breaks the
- * chain, even if the next attempt also fails before reaching the server.
+ * chain, even if the next attempt also fails before reaching the server. A registry's initial value for the result seeds
+ * `source`.
  * @stability unstable
  * @category queries
  * @since 0.0.1
@@ -55,7 +56,7 @@ export function retainOnOutage<A, E>(source: Atom.Atom<AsyncResult.AsyncResult<A
       previous: transient ? get.self<AsyncResult.AsyncResult<A, E>>() : Option.none(),
       waiting: result.waiting
     })
-  })
+  }, { initialValueTarget: source })
 }
 
 function launch(surface: Surface) {

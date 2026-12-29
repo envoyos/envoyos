@@ -1,5 +1,6 @@
 /**
- * Resolve a system surface in one transaction. No external providers. Console also gets the shell's first reads.
+ * Resolve a system surface in one transaction. No external providers. Console also gets the shell's first reads
+ * and Home the desktop's.
  * @stability unstable
  * @since 0.0.1
  */
@@ -30,6 +31,7 @@ import { renewCookie } from "../identity/HomeSession.ts"
 import { scopedPrincipal } from "../integrations/Principal.ts"
 import { readRecord } from "../setup/Record.ts"
 import { currentGrant } from "../workspace/Providers.ts"
+import { homeSummary } from "./HomeSummary.ts"
 import { installedApplications } from "./http.ts"
 
 const launcher = Effect.fnUntraced(function*(config: ServerConfig) {
@@ -148,7 +150,10 @@ export const bootstrap = Effect.fn("Workspace.bootstrap")(function*(
       if (actor.kind === "guest") return { ...launch, ...yield* launcher(config) }
       if (surface === "console") return { ...launch, shell: yield* consoleShell(config, apps) }
 
-      return { ...launch, ...(yield* readRecord).open && { setup: true as const } }
+      // The first-run setup opens instead of the desktop.
+      if ((yield* readRecord).open) return { ...launch, setup: true as const }
+
+      return { ...launch, desktop: yield* homeSummary(config) }
     })
   )
 })

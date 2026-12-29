@@ -5,21 +5,19 @@
  */
 import { dashboard } from "@envoyos/api/Dashboard"
 import { dashboardBootstrap } from "@envoyos/api/Overview"
-import { Conflict, listActive, visible, withInstalled } from "@envoyos/applications/Registry"
+import { Conflict, withInstalled } from "@envoyos/applications/Registry"
 import { CurrentTransaction } from "@envoyos/database/Database"
 import { deviceAccess } from "@envoyos/identity/access/Devices"
 import { invitationAccess } from "@envoyos/identity/access/Invitations"
-import { devices, invitations } from "@envoyos/identity/access/Schema"
+import { invitations } from "@envoyos/identity/access/Schema"
 import { audit, RequestContext } from "@envoyos/identity/Contract"
 import { endSession } from "@envoyos/identity/SessionActivity"
 import { appCookie } from "@envoyos/identity/Sessions"
-import { inbox } from "@envoyos/notifications/Schema"
 import { Missing } from "@envoyos/sdk/Errors"
 import { revokeShare } from "@envoyos/sharing/shares/Issue"
 import { placementStatus, releaseStorage, requestPlacement } from "@envoyos/storage/maintenance/Placement"
-import { machines } from "@envoyos/workflows/machines/Schema"
-import { approvals, runs } from "@envoyos/workflows/Schema"
-import { and, desc, eq, gt, isNull } from "drizzle-orm"
+import { runs } from "@envoyos/workflows/Schema"
+import { and, eq } from "drizzle-orm"
 import { Effect } from "effect"
 import { HttpApi, HttpApiBuilder } from "effect/http-api"
 
@@ -39,34 +37,10 @@ import {
 } from "./AccessInventory.ts"
 import { bootstrap } from "./Bootstrap.ts"
 import * as SystemFailure from "./Failure.ts"
+import { homeSummary } from "./HomeSummary.ts"
 import { widgetResult } from "./Widgets.ts"
 
 const failure = Failure.declare((error) => SystemFailure.registry(error) ?? WorkflowsFailure.job(error))
-
-/**
- * The active web apps shown on Home, with their desktop settings.
- * @internal
- */
-export const homeApps = Effect.fnUntraced(function*() {
-  const rows = yield* listActive()
-
-  return rows.filter((row) => row.release.manifest.surfaces?.includes("web")).map((row) => {
-    const { desktop, icon } = row.release.manifest
-
-    return {
-      id: row.slug,
-      manifest: row.release.manifest.id,
-      ...(desktop?.widgets?.some((widget) => widget.kind === "live" && (widget.provider || widget.actions?.length))
-        ? { installation: row.id, revision: row.revision }
-        : {}),
-      name: visible(row).name,
-      host: new URL(row.origin).host,
-      ...(icon ? { icon } : {}),
-      ...(desktop ? { desktop } : {}),
-      origin: row.origin
-    }
-  })
-})
 
 /**
  * Reads the startup state of Home or Console for the owner or a Home guest.
@@ -100,68 +74,7 @@ export function dashboardRoutes(config: ServerConfig) {
     "dashboard",
     (handlers) => handlers.handleAll({
       widget: ({ payload }) => transact(apps, widgetResult(payload)).pipe(failure),
-      home: () =>
-        transact(
-          apps,
-          Effect.gen(function*() {
-            const tx = yield* CurrentTransaction
-            const { now } = yield* RequestContext
-            const actor = yield* currentOwner
-            const messages = yield* tx.select({
-              id: inbox.id,
-              app: inbox.app,
-              content: inbox.content,
-              updated: inbox.updated,
-              read: inbox.read
-            })
-              .from(inbox).where(eq(inbox.owner, actor.id)).orderBy(desc(inbox.updated)).limit(12)
-
-            const recent = yield* tx.select({
-              id: runs.id,
-              app: runs.app,
-              title: runs.job,
-              updated: runs.updated,
-              status: runs.status
-            })
-              .from(runs).orderBy(desc(runs.updated)).limit(12)
-
-            const pending = yield* tx.select({
-              id: approvals.id,
-              app: runs.app,
-              title: runs.job,
-              updated: runs.updated
-            })
-              .from(approvals).innerJoin(runs, eq(approvals.run, runs.id))
-              .where(and(isNull(approvals.decision), gt(approvals.expires, now), eq(approvals.approver, actor.id)))
-              .orderBy(desc(runs.updated)).limit(12)
-
-            const workers = yield* tx.select({
-              id: machines.id,
-              name: devices.label,
-              heartbeat: machines.heartbeat,
-              draining: machines.draining
-            })
-              .from(machines).innerJoin(devices, eq(devices.id, machines.id))
-              .where(and(eq(devices.owner, actor.id), eq(devices.revoked, false))).limit(24)
-
-            return {
-              apps: [
-                ...config.apps.map(({ id, name, host }) => ({ id, name, host: host + config.suffix })),
-                ...yield* homeApps()
-              ],
-              inbox: messages.map(({ id, app, content, updated, read }) => ({
-                id,
-                app,
-                title: content.title,
-                updated,
-                status: read === null ? "Unread" : "Read"
-              })),
-              runs: recent,
-              approvals: pending.map((item) => ({ ...item, status: "Pending" })),
-              machines: workers
-            }
-          })
-        ).pipe(failure),
+      home: () => transact(apps, homeSummary(config)).pipe(failure),
 
       runOrigin: ({ params }) =>
         transact(

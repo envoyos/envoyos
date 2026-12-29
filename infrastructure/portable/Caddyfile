@@ -100,6 +100,13 @@ http://api.{$DOMAIN}:8080 {
 	reverse_proxy {$API_UPSTREAM:server:8080}
 }
 
+# The workspace picture is public, and the server decides how long browsers keep it.
+(portrait) {
+	handle /public/owner.png {
+		reverse_proxy {$API_UPSTREAM:server:8080}
+	}
+}
+
 (site) {
 	root * /srv/{args[0]}
 	import compression
@@ -177,7 +184,8 @@ http://{$HOME_HOST}:8080 {
 		header Cache-Control "no-cache"
 		file_server
 	}
-	@account path /auth/authorize /identity/* /.well-known/webauthn /public/owner.png /public/owner.json
+	import portrait
+	@account path /auth/authorize /identity/* /.well-known/webauthn /public/owner.json
 	handle @account {
 		header Cache-Control "private, no-store" {
 			defer
@@ -191,8 +199,8 @@ http://console.{$DOMAIN}:8080 {
 	import ownership
 	import security
 	header Content-Security-Policy "{$CSP_CONSOLE}"
-	@profile path /public/owner.png /public/owner.json
-	handle @profile {
+	import portrait
+	handle /public/owner.json {
 		header Cache-Control "private, no-store" {
 			defer
 		}

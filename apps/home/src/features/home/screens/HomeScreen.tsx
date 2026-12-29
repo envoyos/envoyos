@@ -5,7 +5,7 @@
  */
 import { AppIdentities } from "@envoyos/react-host/AppLabel"
 import { useLaunch } from "@envoyos/react-host/Launch"
-import { useOwner } from "@envoyos/react-host/Owner"
+import { useOwnerIdentity } from "@envoyos/react-host/Owner"
 import { useHomeScope } from "@envoyos/react-host/Preferences"
 import { installation, origins } from "@envoyos/react/Branding"
 import { launchMark, useAtomRefresh, useAtomValue } from "@envoyos/react/Runtime"
@@ -68,7 +68,7 @@ export function Home({ preview }: { readonly preview: boolean }) {
     launchMark("useful")
     if (!preview) resumeHome(scope === "local")
   }, [preview, scope])
-  const owner = useOwner(preview || scope === "local", "home")
+  const owner = useOwnerIdentity(preview || scope === "local", "home")
   const home = installation?.apps.home
   const kit = hosts.uikit + "/"
   const developer = installation?.developerTools ?? /(^|\.)localhost$/.test(location.hostname)

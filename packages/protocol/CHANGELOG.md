@@ -1,5 +1,11 @@
 # @envoyos/protocol
 
+## 0.1.0-beta.6
+
+### Patch Changes
+
+- @envoyos/sdk@0.1.0-beta.6
+
 ## 0.1.0-beta.5
 
 ### Minor Changes

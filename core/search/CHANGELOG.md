@@ -1,5 +1,15 @@
 # @envoyos/search
 
+## 0.1.0-beta.6
+
+### Patch Changes
+
+- @envoyos/cache@0.1.0-beta.6
+  - @envoyos/crypto@0.1.0-beta.6
+  - @envoyos/database@0.1.0-beta.6
+  - @envoyos/protocol@0.1.0-beta.6
+  - @envoyos/sdk@0.1.0-beta.6
+
 ## 0.1.0-beta.5
 
 ### Patch Changes

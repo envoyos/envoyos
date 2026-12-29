@@ -1,5 +1,37 @@
 # @envoyos/server
 
+## 0.1.0-beta.6
+
+### Patch Changes
+
+- 405375e: Home opens with your apps, their icons and your picture in place, instead of drawing the default desktop first and changing it a moment later. Console opens with your workspace name and picture too. Browsers now keep the picture and the app icons between visits.
+- 7f7d0ca: Connect Cloudflare or another S3 service in the setup and in Settings, Services. The test of the new buckets asked the server's own disk instead, so it always ended with "File storage did not answer in time".
+- Updated dependencies [405375e]
+  - @envoyos/api@0.1.0-beta.6
+  - @envoyos/fixture-contract@0.1.0-beta.6
+  - @envoyos/agents@0.1.0-beta.6
+  - @envoyos/ai@0.1.0-beta.6
+  - @envoyos/applications@0.1.0-beta.6
+  - @envoyos/cache@0.1.0-beta.6
+  - @envoyos/crypto@0.1.0-beta.6
+  - @envoyos/database@0.1.0-beta.6
+  - @envoyos/events@0.1.0-beta.6
+  - @envoyos/identity@0.1.0-beta.6
+  - @envoyos/integrations@0.1.0-beta.6
+  - @envoyos/limits@0.1.0-beta.6
+  - @envoyos/mcp@0.1.0-beta.6
+  - @envoyos/notifications@0.1.0-beta.6
+  - @envoyos/operations@0.1.0-beta.6
+  - @envoyos/recovery@0.1.0-beta.6
+  - @envoyos/search@0.1.0-beta.6
+  - @envoyos/settings@0.1.0-beta.6
+  - @envoyos/sharing@0.1.0-beta.6
+  - @envoyos/storage@0.1.0-beta.6
+  - @envoyos/telemetry@0.1.0-beta.6
+  - @envoyos/workflows@0.1.0-beta.6
+  - @envoyos/protocol@0.1.0-beta.6
+  - @envoyos/sdk@0.1.0-beta.6
+
 ## 0.1.0-beta.5
 
 ### Patch Changes

@@ -4,6 +4,7 @@
 import { type APIRequestContext, expect, type Page, request as playwrightRequest, test } from "@playwright/test"
 import { Option, Redacted } from "effect"
 import { randomUUID } from "node:crypto"
+import { setTimeout as delay } from "node:timers/promises"
 
 import { access } from "../fixtures/Access.ts"
 import { environment } from "../fixtures/Environment.ts"
@@ -145,7 +146,13 @@ test("owner enrollment publishes the workspace name and logo", async ({ browser 
   // Home keeps coming back to the setup until the owner is done with it.
   await page.goto(origins.home + "/")
   await expect(page).toHaveURL(origins.home + "/setup")
+  // A slow Home leaves the setup on screen with its closed state, which must not open it again.
+  await page.route(origins.home + "/", async (route) => {
+    await delay(1000)
+    await route.continue()
+  }, { times: 1 })
   await finishSetup(page)
+  await expect(page.getByRole("navigation", { name: "Dock" })).toBeVisible()
   await expect(page).toHaveURL(origins.home + "/")
 })
 

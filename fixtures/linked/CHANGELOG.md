@@ -1,5 +1,13 @@
 # @envoyos/linked-fixtures
 
+## 0.1.0-beta.6
+
+### Patch Changes
+
+- Updated dependencies [405375e]
+  - @envoyos/runtime@0.1.0-beta.6
+  - @envoyos/sdk@0.1.0-beta.6
+
 ## 0.1.0-beta.5
 
 ### Patch Changes

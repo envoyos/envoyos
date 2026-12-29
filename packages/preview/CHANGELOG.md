@@ -1,5 +1,13 @@
 # @envoyos/preview
 
+## 0.1.0-beta.6
+
+### Patch Changes
+
+- @envoyos/react@0.1.0-beta.6
+  - @envoyos/sdk@0.1.0-beta.6
+  - @envoyos/ui@0.1.0-beta.6
+
 ## 0.1.0-beta.5
 
 ### Patch Changes

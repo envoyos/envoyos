@@ -1,5 +1,22 @@
 # @envoyos/console
 
+## 0.1.0-beta.6
+
+### Patch Changes
+
+- 405375e: Home opens with your apps, their icons and your picture in place, instead of drawing the default desktop first and changing it a moment later. Console opens with your workspace name and picture too. Browsers now keep the picture and the app icons between visits.
+- Updated dependencies [0859f5f]
+- Updated dependencies [405375e]
+  - @envoyos/react-host@0.1.0-beta.6
+  - @envoyos/api@0.1.0-beta.6
+  - @envoyos/preview@0.1.0-beta.6
+  - @envoyos/client@0.1.0-beta.6
+  - @envoyos/protocol@0.1.0-beta.6
+  - @envoyos/react@0.1.0-beta.6
+  - @envoyos/sdk@0.1.0-beta.6
+  - @envoyos/telemetry-browser@0.1.0-beta.6
+  - @envoyos/ui@0.1.0-beta.6
+
 ## 0.1.0-beta.5
 
 ### Patch Changes

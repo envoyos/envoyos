@@ -1,5 +1,9 @@
 # @envoyos/ui
 
+## 0.1.0-beta.6
+
+No changes in this release.
+
 ## 0.1.0-beta.5
 
 ### Minor Changes

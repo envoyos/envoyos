@@ -1,5 +1,17 @@
 # @envoyos/cli
 
+## 0.1.0-beta.6
+
+### Patch Changes
+
+- Updated dependencies [405375e]
+  - @envoyos/api@0.1.0-beta.6
+  - @envoyos/worker@0.1.0-beta.6
+  - @envoyos/host@0.1.0-beta.6
+  - @envoyos/applications@0.1.0-beta.6
+  - @envoyos/protocol@0.1.0-beta.6
+  - @envoyos/sdk@0.1.0-beta.6
+
 ## 0.1.0-beta.5
 
 ### Minor Changes

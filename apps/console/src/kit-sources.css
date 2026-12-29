@@ -101,6 +101,7 @@
 @source "../../../packages/react-host/src/Permissions.ts";
 @source "../../../packages/react-host/src/Preferences.tsx";
 @source "../../../packages/react-host/src/Preview.tsx";
+@source "../../../packages/react-host/src/Remembered.ts";
 @source "../../../packages/react-host/src/setup/AiStep.tsx";
 @source "../../../packages/react-host/src/setup/AppsStep.tsx";
 @source "../../../packages/react-host/src/setup/AxiomStep.tsx";

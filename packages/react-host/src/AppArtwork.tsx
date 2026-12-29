@@ -198,7 +198,8 @@ function Illustration({ id, name }: { id: string; name: string }) {
 }
 
 /**
- * An app's icon, or its coloured tile when `src` is missing or fails to load. It fills its box.
+ * An app's icon, or its coloured tile when `src` is missing or fails to load. Both share one rounded shape and
+ * fill the same box.
  * @stability unstable
  * @category components
  * @since 0.0.1
@@ -222,7 +223,8 @@ export function AppArtwork(
         alt=""
         src={brandImageAt(src, size)}
         referrerPolicy="no-referrer"
-        className="size-full object-contain"
+        // The size and corners of `Tile`, so a square picture lines up with the drawn tiles beside it.
+        className="size-full scale-[.90625] rounded-[30%] object-contain"
         onError={() => setFailed(src)}
       />
     )

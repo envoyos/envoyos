@@ -4,7 +4,7 @@
  * @since 0.0.1
  */
 import { identity, IdentityMark } from "@envoyos/react-host/IdentityMark"
-import { useOwner } from "@envoyos/react-host/Owner"
+import { useOwnerIdentity } from "@envoyos/react-host/Owner"
 import { IconButton } from "@envoyos/ui/icon-button"
 import {
   ArrowLeftIcon,
@@ -97,7 +97,7 @@ export function Navigation(
     preview: boolean
   }
 ) {
-  const owner = useOwner(preview, "console")
+  const owner = useOwnerIdentity(preview, "console")
   const consoleName = identity?.apps.console?.name ?? "Console"
   const settings = settingsPages.has(page)
   // The pending URL can change before the active page switches to Settings.

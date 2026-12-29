@@ -60,12 +60,13 @@ describe("Server.web paths", () => {
       }
     }))
 
-  it.effect("serves the manifest icon in a sandbox", () =>
+  it.effect("serves the manifest icon in a sandbox and lets browsers keep it", () =>
     Effect.gen(function*() {
       const response = yield* (yield* serve)("/icon.svg")
 
       assert.strictEqual(response.status, 200)
       assert.include(response.headers.get("content-security-policy"), "sandbox")
+      assert.include(response.headers.get("cache-control"), "stale-while-revalidate")
     }))
 
   it.effect("refuses every other path, even when the file exists", () =>

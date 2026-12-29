@@ -135,7 +135,7 @@ previewTest("screen previews are linkable and cannot submit live operations", as
 })
 
 policyTest(
-  "Home clears verified shortcuts on a guest switch and keeps them out of signed-out history",
+  "Home opens with the owner's apps, clears them on a guest switch and keeps them out of signed-out history",
   async ({ page }) => {
     let kind: "owner" | "guest" | "signed-out" = "owner"
     // The launch decodes the actor id as a UUID, so a fixture id must be one.
@@ -168,7 +168,19 @@ policyTest(
     await page.route(origins.api + "/system/bootstrap/home", (route) => route.fulfill({
       status: kind === "signed-out" ? 401 : 200,
       headers,
-      json: { ...record, actor: { id: actors[kind], kind, fresh: true } }
+      json: {
+        ...record,
+        actor: { id: actors[kind], kind, fresh: true },
+        ...kind === "owner" && {
+          desktop: {
+            apps: [{ id: "garden", name: "Garden", host: "garden.example.test" }],
+            inbox: [],
+            runs: [],
+            approvals: [],
+            machines: []
+          }
+        }
+      }
     }))
     await page.route(
       origins.api + "/system/home",
@@ -177,6 +189,9 @@ policyTest(
     await page.goto(origins.home + "/?preview=off")
     const folder = page.getByText("Private folder", { exact: true }).first()
     await expect(folder).toBeVisible()
+    // The bootstrap carries the desktop's apps, so they show while the summary's own read fails.
+    const app = page.getByRole("link", { name: "Garden", exact: true }).first()
+    await expect(app).toBeVisible()
     // The desktop bar and the dock each open Personalization.
     await expect(page.getByRole("button", { name: "Personalization", exact: true }).first()).toBeEnabled()
     kind = "guest"

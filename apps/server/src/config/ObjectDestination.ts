@@ -104,7 +104,8 @@ export const checkDestination = Effect.fnUntraced(function*(
   // oxlint-disable-next-line envoyos/no-call-provide -- The check builds a provider from the settings it is testing.
   const candidate = Layer.provide(StorageProvider.layer, ConfigProvider.layer(ConfigProvider.fromEnvRecord(fields)))
   yield* checkObject(backup ? "recovery" : "primary", yield* value("DOMAIN")).pipe(
-    Effect.provide(candidate),
+    // The running server has already built this layer from its own settings, and a shared build would return that one.
+    Effect.provide(candidate, { local: true }),
     Effect.timeout("20 seconds"),
     Effect.catchTags({
       ProviderError: ({ reason }) =>

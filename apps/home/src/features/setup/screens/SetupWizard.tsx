@@ -74,13 +74,14 @@ export function SetupWizard({ onDone }: { readonly onDone: () => void }) {
   useAtomMount(skipStep)
   const skip = useAtomSet(skipStep)
 
-  // From here on Home comes back to the setup until the owner is done with it.
+  // From here on Home comes back to the setup until the owner is done with it. Only the first state counts: leaving saves
+  // a closed setup, and this page sees that before Home has loaded.
   const opened = useRef(false)
   useEffect(() => {
-    if (!state || state.open || opened.current) return
+    if (!state || opened.current) return
 
     opened.current = true
-    void leave.submit(true)
+    if (!state.open) void leave.submit(true)
   }, [leave, state])
 
   // A save that could not keep a setting goes back to the step that can fix it.

@@ -11,7 +11,7 @@
     }
   },
   "dependencies": {
-    "@aws-sdk/client-kms": "3.1195.0",
+    "@aws-sdk/client-kms": "3.1198.0",
     "@envoyos/crypto": "workspace:*",
     "@envoyos/database": "workspace:*",
     "@envoyos/protocol": "workspace:*",

@@ -25,7 +25,7 @@
     "@envoyos/sdk": "workspace:*",
     "@envoyos/telemetry-browser": "workspace:*",
     "@envoyos/ui": "workspace:*",
-    "@tanstack/react-pacer": "0.24.1",
+    "@tanstack/react-pacer": "0.25.0",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "effect": "catalog:",
